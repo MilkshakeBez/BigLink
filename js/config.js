@@ -21,3 +21,9 @@ export const COUNTRIES = [
 export function countryBy(code) {
   return COUNTRIES.find(c => c.code === code) || COUNTRIES[0];
 }
+
+// "Other Games" buttons on the summary card. Change a url here if a game moves.
+export const OTHER_GAMES = [
+  { id: 'heist', name: 'Daily Heist', tagline: 'Rarer answers, bigger payout', url: 'https://milkshakebez.github.io/dailyheist/' },
+  { id: 'pin', name: 'Daily Lock Pin', tagline: 'Pick the lock with your crew', url: 'https://milkshakebez.github.io/dailypin/' }
+];

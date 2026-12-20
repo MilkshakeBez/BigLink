@@ -145,6 +145,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Summary */
 .scrim.summary { align-items: stretch; padding: 12px; }
 .summary-card { position: relative; border-radius: 20px; padding: 16px 18px 14px; display: flex; flex-direction: column; gap: 10px; }
+.summary-card > * { flex-shrink: 0; }
 .summary-card .close-btn { position: absolute; top: 8px; right: 8px; }
 .ribbon { display: flex; justify-content: center; padding-top: 4px; }
 .ribbon div { position: relative; height: 34px; display: flex; align-items: center; }
@@ -182,6 +183,20 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .contribution { font-size: 12.5px; line-height: 17px; color: #8A5F2E; text-align: center; }
 .countdown { height: 42px; flex-shrink: 0; border: 1.5px solid var(--card-edge); border-radius: 12px; background: #F8F1E5; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--ink-muted); }
 .countdown b { font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink-strong); letter-spacing: 0; }
+
+/* Other games */
+.other-games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex-shrink: 0; }
+.game-btn { min-height: 62px; padding: 10px 12px; border-radius: 12px; text-decoration: none; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.game-btn b { font-size: 15px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.1; }
+.game-btn span { font-size: 11px; line-height: 14px; }
+.game-heist { background: #101318; border: 1.5px solid #C9A043; box-shadow: 0 3px 0 #6E5622; }
+.game-heist b { color: #F2C14E; }
+.game-heist span { color: #D5D9E0; }
+.game-pin { background: #1D72BA; border: 1.5px solid #10365C; box-shadow: 0 3px 0 #10365C; }
+.game-pin b { color: #FFFFFF; }
+.game-pin span { color: #EAF4FD; }
+.game-btn:active { transform: translateY(2px); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .game-btn:active { transform: none; } }
 
 /* How to play */
 .help-layer { position: absolute; inset: 0; z-index: 30; }
