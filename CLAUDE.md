@@ -5,12 +5,13 @@ Daily word-link puzzle, hosted on GitHub Pages. The owner is a game producer who
 ## How it's built
 - Plain HTML/CSS/ES modules, no build step. `index.html` → `js/main.js`.
 - `js/game.js` holds the rules as pure functions (state in, new state out). Keep rules there and screen code in `main.js`.
-- Puzzles live in `data/puzzles.json`; rotation settings in `js/config.js`. Days run on UK time (Europe/London), like the owner's other games. A puzzle can be fixed to a day with `"date": "YYYY-MM-DD"`.
+- The year's puzzles live in the **private** bank (`MilkshakeBez/privatequestionbank`, `biglink/puzzles.csv`). A nightly workflow (`.github/workflows/publish.yml` → `tools/publish_puzzles.py`, secret `BANK_TOKEN`) copies today's and tomorrow's puzzle into `days/`. Never commit more than one day ahead to this public repo, and never change a day that's already live.
+- `data/puzzles.json` holds sample puzzles, used only when a day file is missing. Days run on UK time (Europe/London), like the owner's other games.
 - `js/leaderboard.js` is a mock. A real backend (likely Supabase, as in the owner's other games) should only replace `get()` and `submit()`.
 - Progress and stats are stored in localStorage (`js/storage.js`). No accounts.
 
 ## Checks before committing
-- `node --test tests/game.test.mjs` must pass.
+- `node --test tests/game.test.mjs` and `python3 -m unittest tests/test_publish.py` must pass.
 - Serve with `python3 -m http.server` and check a phone-sized viewport (390×844 and 375×667): the whole game must fit with **no scrolling**.
 
 ## Design

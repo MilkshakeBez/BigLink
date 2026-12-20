@@ -57,11 +57,28 @@ export function validatePuzzle(p) {
       (p.starters?.[i] || []).forEach(k => { if (k < 0 || k >= w.length) problems.push(`starter ${k} is outside word ${i + 1}`); });
     });
     if (!/^[A-Z]+$/.test(p.link)) problems.push('link must be capital letters only');
+    if (!Array.isArray(p.starters) || p.starters.length !== 3 || !p.starters.every(Array.isArray)) problems.push('needs starters for all 3 words');
     if (p.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push('date must look like 2026-12-25');
   }
   return problems;
 }
 
+// Today's puzzle file, days/YYYY-MM-DD.json. Returns null if it isn't there (or isn't a valid puzzle),
+// so the game can fall back to the sample list.
+export async function loadDay(no) {
+  try {
+    const res = await fetch(`days/${dateForPuzzle(no)}.json`, { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const p = await res.json();
+    const problems = validatePuzzle(p);
+    if (problems.length) { console.warn('Day file has problems:', problems.join('; ')); return null; }
+    return p;
+  } catch (e) {
+    return null;
+  }
+}
+
+// The sample puzzles in data/puzzles.json: only used on a day whose file is missing.
 export async function loadPuzzles(url = 'data/puzzles.json') {
   const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Could not load puzzles (${res.status})`);

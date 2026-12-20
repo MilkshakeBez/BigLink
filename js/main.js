@@ -1,7 +1,7 @@
 // Big Link — screen code. Draws the game from state and turns taps/keys into game actions.
 
 import { MAX_GUESSES, COUNTRIES, OTHER_GAMES, countryBy } from './config.js';
-import { loadPuzzles, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
+import { loadPuzzles, loadDay, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
 import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone } from './game.js';
 import { Storage, recordResult } from './storage.js';
 import { LeaderboardService, TABS } from './leaderboard.js';
@@ -341,15 +341,18 @@ setInterval(() => {
   const el = $('countdown');
   const ms = msUntilNextPuzzle();
   if (el) el.textContent = `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}`;
-  if (app.puzzles.length && puzzleNumberFor(new Date()) + dayOffset !== app.no) start();
+  if (app.puzzles.length && !app.starting && puzzleNumberFor(new Date()) + dayOffset !== app.no) start();
 }, 1000);
 
 /* ---------------- Start ---------------- */
 
-function start() {
+async function start() {
+  app.starting = true;
   app.no = puzzleNumberFor(new Date()) + dayOffset;
   app.preview = dayOffset !== 0; // previews don't touch your saved stats
-  app.p = puzzleFor(app.puzzles, app.no);
+  // Today's puzzle from days/ (copied in each night from the private bank); the sample list if it's missing.
+  app.p = (await loadDay(app.no)) || puzzleFor(app.puzzles, app.no);
+  app.starting = false;
   app.game = (!app.preview && Storage.getToday(app.no)) || newRound(app.p);
   app.modal = null;
   render();
@@ -360,8 +363,8 @@ function start() {
 (async function boot() {
   try {
     app.puzzles = await loadPuzzles();
+    await start();
     $('app').setAttribute('aria-busy', 'false');
-    start();
     if (document.fonts) document.fonts.ready.then(fitBoard);
   } catch (err) {
     $('board').innerHTML = `<p class="loading">Couldn't load today's puzzle. ${location.protocol === 'file:' ? 'Open this through a local web server (see README).' : 'Please refresh.'}</p>`;
