@@ -2,7 +2,7 @@
 
 export const MAX_GUESSES = 7;
 
-// Puzzle #1 went out on this date (year, month 0-11, day). Puzzle numbers count up from here.
+// Puzzle #1 went out on this date (year, month 0-11, day), UK time. Puzzle numbers count up from here.
 export const LAUNCH_DATE = [2026, 10, 9]; // 9 Nov 2026
 
 // Which puzzle number shows the first entry in data/puzzles.json.
