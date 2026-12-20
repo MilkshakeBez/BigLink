@@ -21,3 +21,10 @@ export const COUNTRIES = [
 export function countryBy(code) {
   return COUNTRIES.find(c => c.code === code) || COUNTRIES[0];
 }
+
+// "Other Games" buttons on the summary card. Change a url here if a game moves.
+// ?from=biglink matches how Daily Heist and Pin Lock Rivals tag their links to each other.
+export const OTHER_GAMES = [
+  { id: 'heist', name: 'Daily Heist', tagline: 'Five vaults, rarer answers pay more', url: 'https://milkshakebez.github.io/dailyheist/?from=biglink' },
+  { id: 'pin', name: 'Pin Lock Rivals', tagline: 'Race a rival', url: 'https://milkshakebez.github.io/pinlockrivals/?from=biglink' }
+];

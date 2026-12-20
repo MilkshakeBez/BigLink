@@ -1,6 +1,6 @@
 // Big Link — screen code. Draws the game from state and turns taps/keys into game actions.
 
-import { MAX_GUESSES, COUNTRIES, countryBy } from './config.js';
+import { MAX_GUESSES, COUNTRIES, OTHER_GAMES, countryBy } from './config.js';
 import { loadPuzzles, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
 import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone } from './game.js';
 import { Storage, recordResult } from './storage.js';
@@ -251,6 +251,8 @@ function summaryHTML() {
     <div>${rows}</div>
     <div class="contribution">Your ${won ? g.guesses + '/7 ' : ''}result counted for ${c.flag} ${c.code} today.</div>
     <div class="countdown"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6A5545" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>NEXT PUZZLE IN <b id="countdown">${cd}</b></div>
+    <div class="rule-head">OTHER GAMES</div>
+    <div class="other-games">${OTHER_GAMES.map(og => `<a class="game-btn game-${og.id}" href="${og.url}" target="_blank" rel="noopener" aria-label="${og.name}. ${og.tagline}. Opens in a new tab."><b>${og.name}</b><span>${og.tagline}</span></a>`).join('')}</div>
   </div></div>`;
 }
 
