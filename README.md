@@ -46,8 +46,9 @@ Each entry in `data/puzzles.json`:
 - `link` — the hidden connecting word.
 - `words` — the three clues. The **first** is the one players solve; pick words that share letters with it so the cascade does some work. 5–7 letters fits the screen best.
 - `starters` — which letters start revealed in each word, counted from 0 (`[3]` in SPARKLE shows the R).
+- `date` (optional) — a UK date like `"2026-12-25"` to fix a puzzle to that day.
 
-Capital letters only. The tests check every puzzle. Puzzles rotate one per day; puzzle #042 (20 Dec 2026) is the first in the list.
+Capital letters only. The tests check every puzzle. A new puzzle unlocks at **midnight UK time** for everyone, wherever they are (the same as Daily Heist and Pin Lock Rivals). Dated puzzles play on their day; other days rotate through the undated ones, starting with the first in the list on #042 (20 Dec 2026).
 
 ## Rules as built
 

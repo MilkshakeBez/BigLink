@@ -4,25 +4,48 @@
 import { LAUNCH_DATE, ROTATION_ANCHOR } from './config.js';
 
 const DAY_MS = 86400000;
+const UK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' });
 
-export function startOfDay(d) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Today's date in the UK as a day count, so everyone everywhere gets the same puzzle
+// and it changes at midnight UK time (like Daily Heist and Pin Lock Rivals).
+function ukDayNumber(date) {
+  const parts = Object.fromEntries(UK.formatToParts(date).map(x => [x.type, x.value]));
+  return Math.round(Date.UTC(+parts.year, +parts.month - 1, +parts.day) / DAY_MS);
 }
+const LAUNCH_DAY = Math.round(Date.UTC(LAUNCH_DATE[0], LAUNCH_DATE[1], LAUNCH_DATE[2]) / DAY_MS);
 
-// Puzzle number for a date, in the player's local time (#1 on the launch date).
+// Puzzle number for a moment in time (#1 on the launch date, UK time).
 export function puzzleNumberFor(date) {
-  const launch = new Date(LAUNCH_DATE[0], LAUNCH_DATE[1], LAUNCH_DATE[2]);
-  return Math.round((startOfDay(date) - launch) / DAY_MS) + 1;
+  return ukDayNumber(date) - LAUNCH_DAY + 1;
 }
 
+// The UK date of a puzzle number, as YYYY-MM-DD.
+export function dateForPuzzle(no) {
+  return new Date((LAUNCH_DAY + no - 1) * DAY_MS).toISOString().slice(0, 10);
+}
+
+// A puzzle with a "date" (UK, YYYY-MM-DD) is used on exactly that day.
+// Days without one fall back to the rotation of undated puzzles.
 export function puzzleFor(puzzles, no) {
-  const n = puzzles.length;
-  return puzzles[(((no - ROTATION_ANCHOR) % n) + n) % n];
+  const date = dateForPuzzle(no);
+  const dated = puzzles.find(p => p.date === date);
+  if (dated) return dated;
+  const pool = puzzles.filter(p => !p.date);
+  const list = pool.length ? pool : puzzles;
+  const n = list.length;
+  return list[(((no - ROTATION_ANCHOR) % n) + n) % n];
 }
 
-// Milliseconds until local midnight, when the next puzzle unlocks.
+// Milliseconds until the next puzzle unlocks (midnight UK time).
 export function msUntilNextPuzzle(now = Date.now()) {
-  return Math.max(0, startOfDay(new Date(now)).getTime() + DAY_MS - now);
+  const today = ukDayNumber(new Date(now));
+  // Jump close to the next midnight, then walk forward a minute at a time, which also
+  // gets the two clock-change days a year right.
+  let t = now - (now % 60000) + 60000;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(now)).map(x => [x.type, x.value]));
+  t += Math.max(0, (23 - +parts.hour) * 60 + (58 - +parts.minute)) * 60000;
+  while (ukDayNumber(new Date(t)) === today) t += 60000;
+  return Math.max(0, t - (t % 60000) - now);
 }
 
 export function validatePuzzle(p) {
@@ -34,6 +57,7 @@ export function validatePuzzle(p) {
       (p.starters?.[i] || []).forEach(k => { if (k < 0 || k >= w.length) problems.push(`starter ${k} is outside word ${i + 1}`); });
     });
     if (!/^[A-Z]+$/.test(p.link)) problems.push('link must be capital letters only');
+    if (p.date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push('date must look like 2026-12-25');
   }
   return problems;
 }

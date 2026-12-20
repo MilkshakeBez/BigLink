@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace } from '../js/game.js';
-import { validatePuzzle, puzzleFor, puzzleNumberFor } from '../js/puzzles.js';
+import { validatePuzzle, puzzleFor, puzzleNumberFor, msUntilNextPuzzle, dateForPuzzle } from '../js/puzzles.js';
 import { recordResult } from '../js/storage.js';
 
 const puzzles = JSON.parse(readFileSync(new URL('../data/puzzles.json', import.meta.url)));
@@ -18,7 +18,7 @@ test('puzzle #42 is STAR and the list rotates daily', () => {
   assert.equal(puzzleFor(puzzles, 42).link, 'STAR');
   assert.equal(puzzleFor(puzzles, 43).link, 'FIRE');
   assert.equal(puzzleFor(puzzles, 41).link, puzzles[puzzles.length - 1].link);
-  assert.equal(puzzleNumberFor(new Date(2026, 11, 20)), 42);
+  assert.equal(puzzleNumberFor(new Date('2026-12-20T12:00:00Z')), 42);
 });
 
 test('starter letters show, and the first word\'s starters cascade', () => {
@@ -107,4 +107,25 @@ test('stats: streaks, average guesses (a loss counts as 7), no double counting',
   assert.equal(st.streak, 0);
   assert.equal(st.best, 2);
   assert.equal(st.totalGuesses, 17);
+});
+
+test('puzzle days follow UK time, wherever the player is', () => {
+  assert.equal(puzzleNumberFor(new Date('2026-12-20T23:30:00Z')), 42);        // 23:30 in London
+  assert.equal(puzzleNumberFor(new Date('2026-12-21T00:30:00Z')), 43);        // just after UK midnight
+  assert.equal(puzzleNumberFor(new Date('2026-12-21T01:00:00-05:00')), 43);   // 8pm 20 Dec in New York is already 21 Dec in the UK
+  assert.equal(dateForPuzzle(42), '2026-12-20');
+  assert.equal(puzzleNumberFor(new Date('2027-06-30T23:30:00Z')) - puzzleNumberFor(new Date('2027-06-30T22:30:00Z')), 1); // summer time: midnight is 23:00 UTC
+});
+
+test('countdown runs to midnight UK time, clock changes included', () => {
+  assert.equal(msUntilNextPuzzle(Date.parse('2026-12-20T22:00:00Z')), 2 * 3600000);
+  assert.equal(msUntilNextPuzzle(Date.parse('2027-07-01T21:30:00Z')), 1.5 * 3600000);   // BST: midnight = 23:00 UTC
+  assert.equal(msUntilNextPuzzle(Date.parse('2027-03-27T23:00:00Z')), 1 * 3600000);     // the night the clocks go forward
+});
+
+test('a puzzle with a date is used on that UK day; others keep rotating', () => {
+  const list = [...puzzles, { link: 'SNOW', words: ['SLEDGE', 'FLAKES', 'WINTER'], starters: [[0], [1], [2]], date: '2026-12-21' }];
+  assert.equal(puzzleFor(list, 43).link, 'SNOW');
+  assert.equal(puzzleFor(list, 42).link, 'STAR');
+  assert.equal(puzzleFor(list, 44).link, puzzleFor(puzzles, 44).link);
 });
