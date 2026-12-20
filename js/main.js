@@ -1,0 +1,368 @@
+// Big Link — screen code. Draws the game from state and turns taps/keys into game actions.
+
+import { MAX_GUESSES, COUNTRIES, countryBy } from './config.js';
+import { loadPuzzles, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
+import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone } from './game.js';
+import { Storage, recordResult } from './storage.js';
+import { LeaderboardService, TABS } from './leaderboard.js';
+import { shareText, shareResult } from './share.js';
+
+const $ = (id) => document.getElementById(id);
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pad = (n) => String(n).padStart(2, '0');
+const ordinal = (n) => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
+const titleCase = (w) => w.charAt(0) + w.slice(1).toLowerCase();
+const WORD_NAMES = ['first', 'second', 'third'];
+
+// ?day=+1 / ?day=-3 in the address previews other days' puzzles (for testing the rotation).
+const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
+
+const app = {
+  puzzles: [], no: 0, p: null,
+  game: null,
+  fresh: {}, shake: null, wrongFlash: false, flashInput: '',
+  modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [],
+  country: Storage.getCountry(), stats: Storage.getStats(),
+  timers: {}
+};
+
+function later(name, ms, fn) { clearTimeout(app.timers[name]); app.timers[name] = setTimeout(fn, ms); }
+
+/* ---------------- Actions ---------------- */
+
+function save() { if (!app.preview) Storage.setToday(app.no, app.game); }
+
+function onLetter(L) {
+  if (app.modal || app.wrongFlash) return;
+  const { state, fresh, missed } = pressLetter(app.game, app.p, L);
+  if (state === app.game) return;
+  const wasPlaying = app.game.status === 'playing';
+  const guessedIn = app.game.focus;
+  app.game = state;
+  app.fresh = fresh;
+  if (missed && guessedIn !== 'link') app.shake = guessedIn;
+  later('fresh', 900, () => { app.fresh = {}; render(); });
+  later('shake', 360, () => { app.shake = null; render(); });
+  save();
+  if (wasPlaying && state.status !== 'playing') onRoundOver();
+  render();
+}
+
+function onBackspace() {
+  if (app.modal || app.wrongFlash) return;
+  app.game = backspace(app.game); save(); render();
+}
+
+function onEnter() {
+  if (app.modal || app.wrongFlash) return;
+  const typed = app.game.linkInput;
+  const { state, result } = submitLink(app.game, app.p);
+  if (!result) return;
+  if (result === 'win') { app.game = state; save(); onRoundOver(); render(); return; }
+  // Wrong (or repeated) word: flash the tiles brick, shake, then clear.
+  app.game = { ...state, linkInput: typed };
+  app.wrongFlash = true; app.shake = 'link';
+  render();
+  later('shake', 360, () => { app.shake = null; render(); });
+  later('wrong', reducedMotion() ? 350 : 700, () => {
+    app.wrongFlash = false;
+    app.game = { ...app.game, linkInput: '' };
+    save();
+    if (app.game.status !== 'playing') onRoundOver();
+    render();
+  });
+}
+
+function onFocus(target) {
+  if (app.modal || app.wrongFlash) return;
+  app.game = setFocus(app.game, target); save(); render();
+}
+
+function onRoundOver() {
+  const won = app.game.status === 'won';
+  if (!app.preview) {
+    app.stats = recordResult(app.stats, { no: app.no, won, guesses: app.game.guesses, maxGuesses: MAX_GUESSES });
+    Storage.setStats(app.stats);
+    LeaderboardService.submit({ puzzleNo: app.no, country: app.country, guesses: app.game.guesses, won });
+  }
+  later('summary', reducedMotion() ? 200 : 1200, () => openModal('summary'));
+}
+
+async function openModal(name) {
+  app.modal = name;
+  if (name === 'summary') app.lbRows = await LeaderboardService.get(app.lbTab);
+  if (name === 'help') app.helpStep = 0;
+  if (name === 'country') { app.countryOpen = false; app.countryPick = null; }
+  render();
+}
+function closeModal() {
+  if (app.modal === 'help') Storage.setSeenHelp();
+  app.modal = null; render();
+}
+
+/* ---------------- Rendering ---------------- */
+
+function tile(kind, ch, extra = '', style = '', aria = '') {
+  return `<span class="tl t-${kind} ${extra}" style="${style}" aria-label="${aria}">${ch || ''}</span>`;
+}
+
+function render() {
+  const g = app.game, p = app.p;
+  const playing = g.status === 'playing';
+  const linkActive = playing && g.focus === 'link';
+  const w1done = firstWordDone(g);
+
+  // Header
+  const c = countryBy(app.country);
+  $('flagPill').innerHTML = `${c.flag} ${c.code}<svg width="9" height="6" viewBox="0 0 9 6" aria-hidden="true"><path d="M0 0h9L4.5 6z" fill="#6A4120"/></svg>`;
+  $('flagPill').setAttribute('aria-label', `Change country, currently ${c.name}`);
+  const out = g.guesses >= MAX_GUESSES;
+  $('counter').setAttribute('aria-label', `${g.guesses} of ${MAX_GUESSES} guesses used`);
+  $('counter').innerHTML = `<span class="counter-num">${g.guesses}/${MAX_GUESSES} <small>GUESSES</small></span>
+    <span class="pips">${Array.from({ length: MAX_GUESSES }, (_, i) => `<i class="pip ${i < g.guesses ? (out ? 'out' : 'used') : ''}"></i>`).join('')}</span>`;
+
+  // Big Link panel
+  const linkTiles = p.link.split('').map((ch, i) => {
+    let kind = 'open', shown = '';
+    if (g.status === 'won') { kind = 'solved'; shown = ch; }
+    else if (g.status === 'lost' && !app.wrongFlash) { kind = 'lost'; shown = ch; }
+    else if (app.wrongFlash) { kind = 'wrong'; shown = g.linkInput[i]; }
+    else if (!linkActive && !g.linkInput[i]) kind = 'locked';
+    else if (g.linkInput[i]) { kind = 'typed'; shown = g.linkInput[i]; }
+    return tile(kind, shown, '', '', `Big Link letter ${i + 1}${shown ? ', ' + shown : ', empty'}`);
+  }).join('');
+  const attempts = g.attempts.slice(-3).map(w => `<span class="attempt" aria-label="Wrong guess ${w}">${w.split('').map(ch => tile('x', ch, 'mini')).join('')}</span>`).join('');
+  const panelCls = g.status === 'won' ? 'won' : linkActive ? 'active' : '';
+
+  let html = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="Guess the Big Link">
+      <span class="link-title"><b>THE BIG LINK</b><span>· ${p.link.length} letters</span></span>
+      <span class="link-tiles">${linkTiles}</span>
+      <span class="bar ${linkActive ? 'on' : ''}" style="width:${p.link.length * 64 - 8}px"><i></i></span>
+      ${g.attempts.length ? `<span class="attempts">${attempts}</span>` : ''}
+    </button>`;
+
+  // Columns
+  html += `<div class="columns">`;
+  p.words.forEach((word, wi) => {
+    const id = 'w' + wi;
+    const active = playing && g.focus === id;
+    const locked = !canFocus(g, id) && playing;
+    const done = wordDone(g, wi);
+    const tiles = word.split('').map((ch, k) => {
+      const s = g.tiles[wi][k];
+      const fi = app.fresh[wi + '-' + k];
+      return tile(s || 'empty', s ? ch : '', fi !== undefined ? 'pop' : '', fi !== undefined ? `animation-delay:${fi * 60}ms` : '',
+        `Word ${wi + 1}, letter ${k + 1}, ${s ? ch + ', ' + s : 'hidden'}`);
+    }).join('');
+    let chip = '<span class="chip hidden">.</span>';
+    if (active) chip = `<span class="chip on">${wi === 0 ? 'GUESSING' : 'DIGGING'}</span>`;
+    else if (wi === 0 && done && playing) chip = '<span class="chip done">SOLVED</span>';
+    else if (wi === 0 && playing) chip = '<span class="chip">TAP TO GUESS</span>';
+    else if (!locked && playing && !done) chip = '<span class="chip">TAP TO DIG</span>';
+    html += `<button class="column ${active ? 'active' : ''} ${playing && !active ? 'dim' : ''} ${app.shake === id ? 'shake' : ''}" data-action="focus" data-target="${id}" data-help="${id}"
+        ${locked || !playing ? 'disabled' : ''} aria-pressed="${active}" aria-label="Guess the ${WORD_NAMES[wi]} word">
+        <span class="col-tiles">${tiles}</span>
+        <span class="bar ${active ? 'on' : ''}"><i></i></span>
+        ${chip}
+      </button>`;
+  });
+  html += `</div>`;
+  $('board').innerHTML = html;
+
+  // Banner
+  let b;
+  if (g.status === 'won' && !app.wrongFlash) b = { cls: 'won', t: `SOLVED IN ${g.guesses} / ${MAX_GUESSES}`, s: 'Nicely linked. See how your country did.' };
+  else if (g.status === 'lost' && !app.wrongFlash) b = { cls: 'lost', t: 'OUT OF GUESSES', s: `The link was ${p.link}. Back at midnight.` };
+  else if (app.wrongFlash) b = { cls: 'wrong', t: 'NOT THE LINK', s: 'That cost a guess. Try another word.' };
+  else if (g.focus === 'link') b = { cls: '', t: 'GUESSING · THE BIG LINK', s: 'Type the word, then Enter. Wrong words cost a guess.' };
+  else if (g.focus === 'w0') b = { cls: '', t: 'GUESSING · FIRST WORD', s: 'One letter at a time. Right letters cascade into the other words.' };
+  else b = { cls: '', t: `DIGGING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} WORD`, s: 'Every letter costs a guess, right or wrong.' };
+  const arrowColour = b.cls === 'wrong' ? '#7A3520' : b.cls ? '#2E231C' : '#FBF5EA';
+  $('banner').className = `banner ${b.cls}`;
+  $('banner').innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${arrowColour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>
+    <span class="banner-text"><b>${b.t}</b><span>${b.s}</span></span>
+    ${!playing && app.modal !== 'summary' ? '<button class="btn-summary" data-action="open-summary">SUMMARY</button>' : ''}`;
+
+  // Keyboard
+  const tried = g.focus === 'link' ? [] : g.tried[Number(g.focus.slice(1))];
+  const cur = g.focus === 'link' ? '' : p.words[Number(g.focus.slice(1))];
+  const key = (L) => `<button class="key ${tried.includes(L) ? (cur.includes(L) ? 'hit' : 'miss') : ''}" data-action="key" data-key="${L}" aria-label="${L}">${L}</button>`;
+  const enterOn = linkActive && !app.wrongFlash && g.linkInput.length === p.link.length;
+  $('keyboard').innerHTML = `
+    <div class="kb-row">${'QWERTYUIOP'.split('').map(key).join('')}</div>
+    <div class="kb-row">${'ASDFGHJKL'.split('').map(key).join('')}</div>
+    <div class="kb-row">
+      <button class="key wide ${enterOn ? 'hit' : 'dim'}" data-action="enter" aria-label="Enter">ENTER</button>
+      ${'ZXCVBNM'.split('').map(key).join('')}
+      <button class="key wide ${linkActive ? '' : 'dim'}" data-action="back" aria-label="Delete"><svg width="22" height="16" viewBox="0 0 22 16" fill="none" stroke="#3D3028" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 1h13v14H7L1 8z"/><path d="M11 5l6 6M17 5l-6 6"/></svg></button>
+    </div>`;
+
+  renderOverlay();
+  fitBoard();
+}
+
+function renderOverlay() {
+  const el = $('overlay');
+  if (app.modal === 'country') el.innerHTML = countryHTML();
+  else if (app.modal === 'summary') el.innerHTML = summaryHTML();
+  else if (app.modal === 'help') { el.innerHTML = '<div class="help-layer" role="dialog" aria-label="How to play"><div class="help-ring" id="helpRing"></div><div class="help-card" id="helpCard"></div></div>'; placeHelp(); }
+  else el.innerHTML = '';
+}
+
+const closeIcon = '<svg width="16" height="16" viewBox="0 0 16 16" stroke="#6A5545" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>';
+
+function countryHTML() {
+  const pick = countryBy(app.countryPick || app.country);
+  return `<div class="scrim" data-action="scrim"><div class="modal country" role="dialog" aria-label="Represent your country">
+    <div class="country-head"><h2>REPRESENT YOUR COUNTRY</h2><button class="close-btn" data-action="close" aria-label="Close">${closeIcon}</button></div>
+    <p>Every puzzle you finish adds to your country's average on the leaderboard.</p>
+    <div class="rule-head">YOUR COUNTRY</div>
+    <div class="your-country"><span>${pick.flag} ${pick.name}</span>
+      <button class="swap-btn" data-action="toggle-countries" aria-label="Swap country" aria-expanded="${app.countryOpen}"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#3D3028" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h13l-3-3M17 13H4l3 3"/></svg></button></div>
+    ${app.countryOpen ? `<div class="country-list">${COUNTRIES.map(x => `<button data-action="pick-country" data-code="${x.code}" aria-pressed="${x.code === pick.code}">${x.flag} ${x.name}</button>`).join('')}</div>` : ''}
+    <button class="btn-primary" data-action="confirm-country">CONFIRM SWAP</button>
+  </div></div>`;
+}
+
+function summaryHTML() {
+  const g = app.game, p = app.p, st = app.stats, won = g.status === 'won';
+  const c = countryBy(app.country);
+  const avg = st.played ? (st.totalGuesses / st.played).toFixed(1) : '—';
+  const winPct = st.played ? Math.round((st.wins / st.played) * 100) + '%' : '—';
+  const rows = app.lbRows.map(r => {
+    const rc = countryBy(r.code), me = r.code === app.country, plus = me && app.lbTab === 'TODAY';
+    const note = plus ? '+1 added' : (r.players >= 100000 ? Math.round(r.players / 1000) + 'k' : r.players.toLocaleString('en-GB'));
+    return `<div class="lb-row ${me ? 'me' : ''}"><span class="rank">${ordinal(r.rank)}</span><span class="name">${rc.flag} ${rc.name} <em>· ${r.avg.toFixed(1)} avg</em></span><span class="note ${plus ? 'plus' : ''}">${note}</span></div>`;
+  }).join('');
+  const ms = msUntilNextPuzzle();
+  const cd = `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}`;
+  return `<div class="scrim summary" data-action="scrim"><div class="modal summary-card" role="dialog" aria-label="Round summary">
+    <button class="close-btn" data-action="close" aria-label="Close summary">${closeIcon}</button>
+    <div class="ribbon"><div><span>${won ? 'VICTORY!' : 'SO CLOSE'}</span></div></div>
+    <div class="summary-title"><h2>BIG LINK #${String(app.no).padStart(3, '0')}</h2><b>Big Link: ${p.link}</b><span>${p.words.map(titleCase).join(' · ')}</span></div>
+    <div class="divider"></div>
+    <div class="result"><b>${won ? `${g.guesses} / ${MAX_GUESSES} Guesses Used` : 'Out of guesses'}</b>
+      <div class="result-pips">${Array.from({ length: MAX_GUESSES }, (_, i) => `<i class="${i < g.guesses ? 'used' : ''}"></i>`).join('')}<span>${won ? 'Under Par!' : 'Back tomorrow'}</span></div></div>
+    <div class="rule-head">PERSONAL STATS</div>
+    <div class="stats"><div><b>${st.streak}</b><span>CURRENT STREAK</span></div><div><b>${avg}</b><span>AVG GUESSES</span></div><div><b>${winPct}</b><span>WIN RATE</span></div></div>
+    <button class="btn-primary" data-action="share" id="shareBtn">Share Result<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2E231C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg></button>
+    <div class="rule-head">COUNTRY VS. COUNTRY</div>
+    <div class="tabs" role="tablist">${TABS.map(t => `<button role="tab" data-action="tab" data-tab="${t}" aria-selected="${app.lbTab === t}">${t}</button>`).join('')}</div>
+    <div>${rows}</div>
+    <div class="contribution">Your ${won ? g.guesses + '/7 ' : ''}result counted for ${c.flag} ${c.code} today.</div>
+    <div class="countdown"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6A5545" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>NEXT PUZZLE IN <b id="countdown">${cd}</b></div>
+  </div></div>`;
+}
+
+const HELP = [
+  { target: 'w0', title: 'Start here', text: 'Start with the first word. Tap letters on the keyboard; wrong ones cost a guess.' },
+  { target: 'cols', title: 'Cascade', text: 'Every right letter drops into the matching spots in the other two words, free. Once the first word is solved, tap either to dig.' },
+  { target: 'link', title: 'The Big Link', text: 'The word that links all three. Tap it to guess at any time. Whole words only.' },
+  { target: 'counter', title: 'Target', text: `Finish the board in under 8 guesses. Your ${MAX_GUESSES} guesses are shared across everything.` }
+];
+
+// Positions the spotlight ring and the speech-bubble card on the real board.
+function placeHelp() {
+  const step = HELP[app.helpStep];
+  const appRect = $('app').getBoundingClientRect();
+  const rectOf = (sel) => document.querySelector(sel).getBoundingClientRect();
+  let r;
+  if (step.target === 'cols') {
+    const a = rectOf('[data-help="w1"]'), b = rectOf('[data-help="w2"]');
+    r = { left: a.left, top: Math.min(a.top, b.top), right: b.right, bottom: Math.max(a.bottom, b.bottom) };
+  } else r = rectOf(`[data-help="${step.target}"]`);
+  const ring = { left: r.left - appRect.left - 6, top: r.top - appRect.top - 6, w: r.right - r.left + 12, h: r.bottom - r.top + 12 };
+  Object.assign($('helpRing').style, { left: ring.left + 'px', top: ring.top + 'px', width: ring.w + 'px', height: ring.h + 'px' });
+
+  const card = $('helpCard');
+  card.innerHTML = `<span class="caret"></span><small>HOW TO PLAY · ${app.helpStep + 1} / ${HELP.length}</small><h2>${step.title}</h2><p>${step.text}</p>
+    <div class="help-actions"><button class="skip" data-action="close">SKIP</button><button class="next" data-action="help-next">${app.helpStep === HELP.length - 1 ? "Let's play" : 'Got it'}</button></div>`;
+  const cardH = card.offsetHeight, H = appRect.height;
+  const below = ring.top + ring.h + 16 + cardH < H - 8;
+  card.style.top = (below ? ring.top + ring.h + 16 : Math.max(8, ring.top - cardH - 16)) + 'px';
+  const caret = card.querySelector('.caret');
+  caret.className = `caret ${below ? 'top' : 'bottom'}`;
+  caret.style.left = Math.min(card.offsetWidth - 24, Math.max(24, ring.left + ring.w / 2 - 16)) + 'px';
+}
+
+// Shrinks the board to fit short screens so nothing ever scrolls.
+function fitBoard() {
+  const stage = $('stage'), board = $('board');
+  board.style.transform = 'none';
+  const s = Math.min(1, stage.clientWidth / board.offsetWidth, stage.clientHeight / board.offsetHeight);
+  board.style.transform = s < 1 ? `scale(${s})` : 'none';
+}
+
+/* ---------------- Events ---------------- */
+
+document.addEventListener('click', async (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el || el.disabled) return;
+  const a = el.dataset.action;
+  if (a === 'scrim' && e.target !== el) return; // clicks inside the card
+  switch (a) {
+    case 'key': onLetter(el.dataset.key); break;
+    case 'enter': onEnter(); break;
+    case 'back': onBackspace(); break;
+    case 'focus': onFocus(el.dataset.target); break;
+    case 'open-country': openModal('country'); break;
+    case 'open-help': openModal('help'); break;
+    case 'open-summary': openModal('summary'); break;
+    case 'scrim': case 'close': closeModal(); break;
+    case 'toggle-countries': app.countryOpen = !app.countryOpen; render(); break;
+    case 'pick-country': app.countryPick = el.dataset.code; render(); break;
+    case 'confirm-country': app.country = app.countryPick || app.country; Storage.setCountry(app.country); app.modal = null; render(); break;
+    case 'help-next': if (app.helpStep >= HELP.length - 1) closeModal(); else { app.helpStep++; placeHelp(); } break;
+    case 'tab': app.lbTab = el.dataset.tab; app.lbRows = await LeaderboardService.get(app.lbTab); render(); break;
+    case 'share': {
+      const text = shareText({ no: app.no, country: app.country, guesses: app.game.guesses, won: app.game.status === 'won', streak: app.stats.streak });
+      const how = await shareResult(text);
+      const btn = $('shareBtn');
+      if (btn && how !== 'failed') { btn.firstChild.textContent = how === 'copied' ? 'Copied to clipboard' : 'Shared'; setTimeout(() => { if ($('shareBtn')) $('shareBtn').firstChild.textContent = 'Share Result'; }, 1800); }
+      break;
+    }
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (app.modal) { if (e.key === 'Escape') closeModal(); return; }
+  if (/^[a-zA-Z]$/.test(e.key)) { e.preventDefault(); onLetter(e.key.toUpperCase()); }
+  else if (e.key === 'Enter') { e.preventDefault(); onEnter(); }
+  else if (e.key === 'Backspace') { e.preventDefault(); onBackspace(); }
+});
+
+window.addEventListener('resize', () => { fitBoard(); if (app.modal === 'help') placeHelp(); });
+
+// Tick the countdown; roll over to the new puzzle at midnight.
+setInterval(() => {
+  const el = $('countdown');
+  const ms = msUntilNextPuzzle();
+  if (el) el.textContent = `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}`;
+  if (app.puzzles.length && puzzleNumberFor(new Date()) + dayOffset !== app.no) start();
+}, 1000);
+
+/* ---------------- Start ---------------- */
+
+function start() {
+  app.no = puzzleNumberFor(new Date()) + dayOffset;
+  app.preview = dayOffset !== 0; // previews don't touch your saved stats
+  app.p = puzzleFor(app.puzzles, app.no);
+  app.game = (!app.preview && Storage.getToday(app.no)) || newRound(app.p);
+  app.modal = null;
+  render();
+  if (app.game.status !== 'playing') openModal('summary');
+  else if (!Storage.hasSeenHelp()) openModal('help');
+}
+
+(async function boot() {
+  try {
+    app.puzzles = await loadPuzzles();
+    $('app').setAttribute('aria-busy', 'false');
+    start();
+    if (document.fonts) document.fonts.ready.then(fitBoard);
+  } catch (err) {
+    $('board').innerHTML = `<p class="loading">Couldn't load today's puzzle. ${location.protocol === 'file:' ? 'Open this through a local web server (see README).' : 'Please refresh.'}</p>`;
+    console.error(err);
+  }
+})();
