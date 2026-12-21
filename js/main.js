@@ -90,14 +90,24 @@ function onRoundOver() {
   if (!app.preview) {
     app.stats = recordResult(app.stats, { no: app.no, won, guesses: app.game.guesses, maxGuesses: MAX_GUESSES });
     Storage.setStats(app.stats);
-    LeaderboardService.submit({ puzzleNo: app.no, country: app.country, guesses: app.game.guesses, won });
+    app.sending = LeaderboardService.submit({ puzzleNo: app.no, country: app.country, guesses: app.game.guesses, won });
   }
   later('summary', reducedMotion() ? 200 : 1200, () => openModal('summary'));
 }
 
+// Show the summary straight away, then fill in the league when the numbers arrive (it stays hidden until then).
+async function loadLeague() {
+  await app.sending;   // so today's numbers already include this player's result
+  const tab = app.lbTab, rows = await LeaderboardService.get(tab, app.no);
+  if (app.modal !== 'summary' || app.lbTab !== tab || !rows.length) return;
+  const card = document.querySelector('.summary-card'), top = card ? card.scrollTop : 0;
+  app.lbRows = rows; render();
+  const again = document.querySelector('.summary-card'); if (again) again.scrollTop = top;
+}
+
 async function openModal(name) {
   app.modal = name;
-  if (name === 'summary') app.lbRows = await LeaderboardService.get(app.lbTab);
+  if (name === 'summary') loadLeague();
   if (name === 'help') app.helpStep = 0;
   if (name === 'country') { app.countryOpen = app.firstVisit; app.countryPick = null; }
   render();
@@ -350,7 +360,7 @@ document.addEventListener('click', async (e) => {
       break;
     }
     case 'help-next': if (app.helpStep >= HELP.length - 1) closeModal(); else { app.helpStep++; placeHelp(); } break;
-    case 'tab': app.lbTab = el.dataset.tab; app.lbRows = await LeaderboardService.get(app.lbTab); render(); break;
+    case 'tab': app.lbTab = el.dataset.tab; app.lbRows = await LeaderboardService.get(app.lbTab, app.no); render(); break;
     case 'share': {
       const text = shareText({ no: app.no, country: app.country, guesses: app.game.guesses, won: app.game.status === 'won', streak: app.stats.streak });
       const how = await shareResult(text);

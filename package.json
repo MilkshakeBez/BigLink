@@ -5,6 +5,6 @@
   "description": "Big Link — the daily word link puzzle",
   "scripts": {
     "start": "python3 -m http.server 8000",
-    "test": "node --test tests/game.test.mjs && python3 -m unittest tests/test_publish.py"
+    "test": "node --test tests/game.test.mjs tests/leaderboard.test.mjs && python3 -m unittest tests/test_publish.py"
   }
 }

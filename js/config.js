@@ -18,6 +18,15 @@ export const COUNTRIES = [
   { code: 'JP', name: 'Japan', flag: '🇯🇵' }
 ];
 
+// Supabase project for player results and the Country vs. Country league (tables in supabase/setup.sql).
+// Paste the Project URL and the publishable key (sb_publishable_…) here. Both are safe to publish: the rules
+// in supabase/setup.sql are what protect the data. Never put the secret / service_role key here.
+// Left empty, the game works as before: nothing is sent and the league stays hidden.
+export const SUPABASE = {
+  url: '',
+  key: ''
+};
+
 export function countryBy(code) {
   return COUNTRIES.find(c => c.code === code) || COUNTRIES[0];
 }
