@@ -14,6 +14,10 @@ const ordinal = (n) => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 100 > 10 && n % 10
 const titleCase = (w) => w.charAt(0) + w.slice(1).toLowerCase();
 const WORD_NAMES = ['first', 'second', 'third'];
 
+// iPad and desktop get the wide view (see the end of css/styles.css; keep the two in step).
+const WIDE_QUERY = '(min-width: 700px) and (min-height: 600px)';
+const isWide = () => matchMedia(WIDE_QUERY).matches;
+
 // ?day=+1 / ?day=-3 in the address previews other days' puzzles (for testing the rotation).
 const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
 
@@ -279,20 +283,29 @@ function placeHelp() {
   const card = $('helpCard');
   card.innerHTML = `<span class="caret"></span><small>HOW TO PLAY · ${app.helpStep + 1} / ${HELP.length}</small><h2>${step.title}</h2><p>${step.text}</p>
     <div class="help-actions"><button class="skip" data-action="close">SKIP</button><button class="next" data-action="help-next">${app.helpStep === HELP.length - 1 ? "Let's play" : 'Got it'}</button></div>`;
+  // On wide screens the card keeps a readable width and sits under the highlighted part.
+  const cardW = Math.min(appRect.width - 32, 420);
+  const cardLeft = Math.min(appRect.width - cardW - 16, Math.max(16, ring.left + ring.w / 2 - cardW / 2));
+  Object.assign(card.style, { width: cardW + 'px', left: cardLeft + 'px', right: 'auto' });
   const cardH = card.offsetHeight, H = appRect.height;
   const below = ring.top + ring.h + 16 + cardH < H - 8;
   card.style.top = (below ? ring.top + ring.h + 16 : Math.max(8, ring.top - cardH - 16)) + 'px';
   const caret = card.querySelector('.caret');
   caret.className = `caret ${below ? 'top' : 'bottom'}`;
-  caret.style.left = Math.min(card.offsetWidth - 24, Math.max(24, ring.left + ring.w / 2 - 16)) + 'px';
+  caret.style.left = Math.min(card.offsetWidth - 24, Math.max(24, ring.left + ring.w / 2 - cardLeft)) + 'px';
 }
 
 // Shrinks the board to fit short screens so nothing ever scrolls.
 function fitBoard() {
   const stage = $('stage'), board = $('board');
   board.style.transform = 'none';
-  const s = Math.min(1, stage.clientWidth / board.offsetWidth, stage.clientHeight / board.offsetHeight);
-  board.style.transform = s < 1 ? `scale(${s})` : 'none';
+  // Phones only ever shrink the board; the wide view also lets it grow, up to 1.7x.
+  const cs = getComputedStyle(stage);
+  const room = (stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom)) / board.offsetHeight;
+  const s = Math.min(isWide() ? 1.7 : 1, (stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) / board.offsetWidth, room);
+  board.style.transform = s !== 1 ? `scale(${s})` : 'none';
+  // A transform doesn't change layout size, so reserve the scaled height for centring.
+  board.style.marginBottom = s > 1 ? `${board.offsetHeight * (s - 1)}px` : '0';
 }
 
 /* ---------------- Events ---------------- */

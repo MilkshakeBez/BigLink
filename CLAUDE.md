@@ -13,6 +13,7 @@ Daily word-link puzzle, hosted on GitHub Pages. The owner is a game producer who
 ## Checks before committing
 - `node --test tests/game.test.mjs` and `python3 -m unittest tests/test_publish.py` must pass.
 - Serve with `python3 -m http.server` and check a phone-sized viewport (390×844 and 375×667): the whole game must fit with **no scrolling**.
+- Wide view: screens at least 700×600 (iPad, desktop) get a bigger layout, and landscape ones at least 1000 wide put the board left and keyboard right (end of `css/styles.css`, `WIDE_QUERY` in `js/main.js`). Also check 820×1180, 1180×820 and 1440×900. Phones keep the mobile layout.
 
 ## Design
 - Look comes from the "Big Link" design system and canvas in Claude Design: warm parchment, espresso ink, gold tiles with walnut letters (#6A4120), outlined cream keyboard keys. Serif: Libre Caslon Text; sans: Work Sans.
