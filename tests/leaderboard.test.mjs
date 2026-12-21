@@ -14,11 +14,23 @@ function fakeSupabase(answer) {
 }
 const reply = (status, json) => ({ ok: status < 300, status, json: async () => json });
 
+// The tests below swap in their own Supabase address and put the real one back at the end.
+const REAL = { ...SUPABASE };
+const restore = () => Object.assign(SUPABASE, REAL);
+
 test('with no Supabase set up, nothing is sent and the league stays hidden', async () => {
-  fakeSupabase(() => { throw new Error('should not be called'); });
-  assert.deepEqual(await LeaderboardService.get('TODAY', 43), []);
-  assert.equal((await LeaderboardService.submit({ puzzleNo: 43, country: 'UK', guesses: 4, won: true })).ok, false);
-  assert.equal(calls.length, 0);
+  SUPABASE.url = ''; SUPABASE.key = '';
+  try {
+    fakeSupabase(() => { throw new Error('should not be called'); });
+    assert.deepEqual(await LeaderboardService.get('TODAY', 43), []);
+    assert.equal((await LeaderboardService.submit({ puzzleNo: 43, country: 'UK', guesses: 4, won: true })).ok, false);
+    assert.equal(calls.length, 0);
+  } finally { restore(); }
+});
+
+test('the live settings hold a publishable key, never a secret one', () => {
+  assert.match(REAL.url, /^https:\/\/[a-z0-9]+\.supabase\.co$/);
+  assert.match(REAL.key, /^sb_publishable_/);
 });
 
 test('rows come back best first, ranked, lowest average guesses on top', () => {
@@ -44,7 +56,7 @@ test('submit sends one row per puzzle, and a duplicate (409) counts as sent', as
     fakeSupabase(() => reply(201));
     await LeaderboardService.submit({ puzzleNo: 44, country: 'JP', guesses: 3, won: true });
     assert.equal(calls[0].body.device, device);
-  } finally { SUPABASE.url = ''; SUPABASE.key = ''; }
+  } finally { restore(); }
 });
 
 test('get asks the league for the tab and puzzle, and fails quietly', async () => {
@@ -60,5 +72,5 @@ test('get asks the league for the tab and puzzle, and fails quietly', async () =
     fakeSupabase(() => { throw new Error('offline'); });
     assert.deepEqual(await LeaderboardService.get('TODAY', 43), []);
     assert.equal((await LeaderboardService.submit({ puzzleNo: 45, country: 'UK', guesses: 2, won: true })).ok, false);
-  } finally { SUPABASE.url = ''; SUPABASE.key = ''; }
+  } finally { restore(); }
 });

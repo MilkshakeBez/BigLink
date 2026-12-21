@@ -23,8 +23,8 @@ export const COUNTRIES = [
 // in supabase/setup.sql are what protect the data. Never put the secret / service_role key here.
 // Left empty, the game works as before: nothing is sent and the league stays hidden.
 export const SUPABASE = {
-  url: '',
-  key: ''
+  url: 'https://qhtokhkysnnsnmrddoxp.supabase.co',   // Big Link's own project (made 21/12/2026)
+  key: 'sb_publishable_70BDrqbokj44R9a6h-hwcQ_7vaqdRYI'
 };
 
 export function countryBy(code) {
