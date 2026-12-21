@@ -118,6 +118,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .key:active { transform: translateY(2px); box-shadow: none; }
 .key.hit { background: var(--gold); border-color: #8A5F2E; box-shadow: 0 2px 0 #8A5F2E; }
 .key.miss { background: #E6DDCF; border-color: #B3A28C; color: #8C7B6C; box-shadow: none; }
+.key.used { background: #E6DDCF; border-color: #C9BBA6; color: #A8998A; box-shadow: none; }
 .key.dim { opacity: 0.45; }
 @media (max-width: 380px) { .header { padding: 0 8px 0 10px; } .wordmark { font-size: 20px; } .flag-pill { padding: 0 8px 0 10px; gap: 4px; } .help-btn { width: 30px; height: 30px; } .counter { padding: 5px 7px 6px; } }
 @media (max-height: 700px) { .key { height: 42px; } .keyboard { gap: 6px; padding-top: 8px; } .header { height: 60px; } }

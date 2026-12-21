@@ -20,6 +20,7 @@ export const Storage = {
   getStats: () => ({ ...DEFAULT_STATS, ...read(KEYS.stats, {}) }),
   setStats: (s) => write(KEYS.stats, s),
   getCountry: () => read(KEYS.country, 'UK'),
+  hasCountry: () => read(KEYS.country, null) !== null,
   setCountry: (c) => write(KEYS.country, c),
   hasSeenHelp: () => read(KEYS.seenHelp, false),
   setSeenHelp: () => write(KEYS.seenHelp, true),
@@ -28,7 +29,7 @@ export const Storage = {
   setToday: (no, state) => write(KEYS.today, { no, state })
 };
 
-// Adds a finished round to the stats. A loss counts as the full 7 guesses in the average.
+// Adds a finished round to the stats. A loss counts as the full allowance of guesses in the average.
 export function recordResult(stats, { no, won, guesses, maxGuesses }) {
   if (stats.lastNo === no) return stats; // already counted today
   const s = { ...stats };

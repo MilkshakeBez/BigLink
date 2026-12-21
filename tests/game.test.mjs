@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace } from '../js/game.js';
+import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedLetters } from '../js/game.js';
+import { MAX_GUESSES } from '../js/config.js';
 import { validatePuzzle, puzzleFor, puzzleNumberFor, msUntilNextPuzzle, dateForPuzzle } from '../js/puzzles.js';
 import { recordResult } from '../js/storage.js';
 
@@ -47,7 +48,7 @@ test('solving the first word moves focus to the Big Link', () => {
   assert.equal(s.guesses, 0);
 });
 
-test('the Big Link can be guessed from the start; digging waits for word 1', () => {
+test('the Big Link can be guessed from the start; further clues wait for word 1', () => {
   let s = newRound(STAR);
   assert.equal(canFocus(s, 'link'), true);
   assert.equal(canFocus(s, 'w1'), false);
@@ -58,7 +59,7 @@ test('the Big Link can be guessed from the start; digging waits for word 1', () 
   assert.equal(submitLink(s, STAR).state.status, 'won');
 });
 
-test('digging costs a guess per letter, right or wrong', () => {
+test('completing further clues costs a guess per letter, right or wrong', () => {
   let s = type(newRound(STAR), STAR, 'PACE');
   s = setFocus(s, 'w1');
   s = pressLetter(s, STAR, 'K').state;
@@ -82,11 +83,31 @@ test('wrong Big Link words cost a guess, repeats are free, backspace works', () 
   assert.equal(r.state.guesses, 1);
 });
 
-test('using all 7 guesses ends the round as a loss and reveals the board', () => {
-  const s = type(newRound(STAR), STAR, 'BDFGHIJ');
-  assert.equal(s.guesses, 7);
+test('there are 10 guesses', () => {
+  assert.equal(MAX_GUESSES, 10);
+});
+
+test('using all 10 guesses ends the round as a loss and reveals the board', () => {
+  let s = type(newRound(STAR), STAR, 'BDFGHIJKL');
+  assert.equal(s.guesses, 9);
+  assert.equal(s.status, 'playing');
+  s = type(s, STAR, 'M');
+  assert.equal(s.guesses, 10);
   assert.equal(s.status, 'lost');
   assert.ok(s.tiles.every(row => row.every(Boolean)));
+});
+
+test('letters used on the clue words are remembered, and ones with nothing left to show are free', () => {
+  let s = type(newRound(STAR), STAR, 'ZPACE');          // solve SPACE (Z is a miss)
+  s = setFocus(s, 'link');
+  s = setFocus(s, 'w1');                                 // switch back down to SPARKLE
+  assert.deepEqual(usedLetters(s).sort(), ['A', 'C', 'E', 'P', 'Z']);
+  const before = s.guesses;
+  s = pressLetter(s, STAR, 'P').state;                   // P already cascaded into SPARKLE: no charge
+  assert.equal(s.guesses, before);
+  s = pressLetter(s, STAR, 'K').state;                   // a new letter still costs
+  assert.equal(s.guesses, before + 1);
+  assert.ok(usedLetters(s).includes('K'));
 });
 
 test('winning reveals the rest as solved', () => {
@@ -96,7 +117,7 @@ test('winning reveals the rest as solved', () => {
   assert.ok(s.tiles[2].includes('solved'));
 });
 
-test('stats: streaks, average guesses (a loss counts as 7), no double counting', () => {
+test('stats: streaks, average guesses (a loss counts as the full allowance), no double counting', () => {
   let st = { played: 0, wins: 0, streak: 0, best: 0, totalGuesses: 0, lastNo: null, lastWinNo: null };
   st = recordResult(st, { no: 1, won: true, guesses: 4, maxGuesses: 7 });
   st = recordResult(st, { no: 2, won: true, guesses: 6, maxGuesses: 7 });
