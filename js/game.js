@@ -2,7 +2,7 @@
 // so the rules are easy to test and the UI just redraws from the state.
 //
 // Tile states: null (hidden), 'starter', 'cascade', 'filled', 'solved', 'lost'.
-// focus: 'w0' (first word), 'w1' / 'w2' (digging into the other words), 'link' (the Big Link).
+// focus: 'w0' (first word), 'w1' / 'w2' (completing the further clues), 'link' (the Big Link).
 
 import { MAX_GUESSES } from './config.js';
 
@@ -33,7 +33,7 @@ export const wordDone = (s, wi) => s.tiles[wi].every(Boolean);
 
 export function canFocus(s, target) {
   if (s.status !== 'playing') return false;
-  if (target === 'w1' || target === 'w2') return firstWordDone(s); // digging opens once word 1 is solved
+  if (target === 'w1' || target === 'w2') return firstWordDone(s); // further clues open once word 1 is solved
   return true; // the first word and the Big Link are always open
 }
 
@@ -55,6 +55,7 @@ export function pressLetter(s, p, L) {
   const wi = Number(s.focus.slice(1));
   const word = p.words[wi];
   if (wordDone(s, wi) || s.tried[wi].includes(L)) return none;
+  if (wi > 0 && alreadyShowing(s, word, wi, L)) return none;   // nothing left to reveal: don't charge
 
   const tiles = s.tiles.map(r => r.slice());
   const tried = s.tried.map(r => r.slice());
@@ -70,7 +71,7 @@ export function pressLetter(s, p, L) {
   if (wi === 0) {
     if (hit) { reveal(); cascade(p, tiles, L, fresh, counter); } else guesses++;   // right letters are free
   } else {
-    guesses++;                                                                  // digging always costs
+    guesses++;                                                                  // further clues always cost
     if (hit) reveal();
   }
 
@@ -78,6 +79,16 @@ export function pressLetter(s, p, L) {
   if (wi === 0 && firstWordDone(next)) next.focus = 'link';
   if (guesses >= MAX_GUESSES) next = finish(next, false);
   return { state: next, fresh, missed: !hit };
+}
+
+// True when every copy of L in this word is already on show (e.g. it cascaded from the first word).
+export function alreadyShowing(s, word, wi, L) {
+  return word.includes(L) && word.split('').every((c, k) => c !== L || s.tiles[wi][k]);
+}
+
+// Letters the player has already used on the clue words (any of the three), for dulling the keyboard.
+export function usedLetters(s) {
+  return [...new Set(s.tried.flat())];
 }
 
 export function backspace(s) {
