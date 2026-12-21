@@ -222,7 +222,7 @@ function render() {
 function renderOverlay() {
   const el = $('overlay');
   if (app.modal === 'country') el.innerHTML = countryHTML();
-  else if (app.modal === 'summary') el.innerHTML = summaryHTML();
+  else if (app.modal === 'summary') { el.innerHTML = summaryHTML(); window.OtherGames?.attach(el); } // js/othergames.js: the button and Played today ✓
   else if (app.modal === 'help') { el.innerHTML = '<div class="help-layer" role="dialog" aria-label="How to play"><div class="help-ring" id="helpRing"></div><div class="help-card" id="helpCard"></div></div>'; placeHelp(); }
   else el.innerHTML = '';
 }
@@ -272,8 +272,8 @@ function summaryHTML() {
     <div>${rows}</div>
     <div class="contribution">Your ${won ? `${g.guesses}/${MAX_GUESSES} ` : ''}result counted for ${c.flag} ${c.code} today.</div>` : ''}
     <div class="countdown"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6A5545" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>NEXT PUZZLE IN <b id="countdown">${cd}</b></div>
-    <div class="rule-head">OTHER GAMES</div>
-    <div class="other-games">${OTHER_GAMES.map(og => `<a class="game-btn game-${og.id}" href="${og.url}" target="_blank" rel="noopener" aria-label="${og.name}. ${og.tagline}. Opens in a new tab."><b>${og.name}</b><span>${og.tagline}</span></a>`).join('')}</div>
+    <button class="og-play" type="button" aria-controls="otherGames"><span>PLAY OTHER GAMES</span><span class="og-play__go" aria-hidden="true"><svg width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v15M2 11l6 6 6-6"/></svg></span></button>
+    <div class="og-cards" id="otherGames">${OTHER_GAMES.map(og => `<a class="og-card og-card--${og.id}" data-game="${og.id}" href="${og.url}" target="_blank" rel="noopener" aria-label="${og.name}. ${og.tagline}. Opens in a new tab."><span><span class="og-card__name">${og.name}</span><span class="og-card__sub">${og.tagline}</span></span><span class="og-card__go" aria-hidden="true"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h15M11 2l6 6-6 6"/></svg></span></a>`).join('')}</div>
   </div></div>`;
 }
 

@@ -35,6 +35,7 @@ Repo **Settings → Pages → Deploy from a branch → `main` / root**. It will 
 | `js/leaderboard.js` | Country leaderboard — **mock data**, ready to swap for a real backend |
 | `js/storage.js` | Stats, country and today's progress, saved on the player's device |
 | `js/share.js` | The share text |
+| `js/othergames.js` | The "Play other games" button and the Daily Heist / Pin Lock Rivals cards on the summary (shows "Played today ✓" once you have finished one on this phone) |
 | `tests/` | Rule tests: `node --test tests/game.test.mjs` (or `npm test`); publisher tests: `python3 -m unittest tests/test_publish.py` |
 
 ## Where the puzzles come from
