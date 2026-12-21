@@ -144,7 +144,7 @@ function render() {
   const linkHtml = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="Guess the Big Link">
       <span class="link-title"><b>THE BIG LINK</b><span>· ${p.link.length} letters</span></span>
       <span class="link-tiles">${linkTiles}</span>
-      <span class="bar ${linkActive ? 'on' : ''}" style="width:${isSide() ? p.link.length * 78 - 10 : p.link.length * 64 - 8}px"><i></i></span>
+      <span class="bar ${linkActive ? 'on' : ''}" style="width:${isSide() ? p.link.length * 104 - 12 : p.link.length * 64 - 8}px"><i></i></span>
       ${g.attempts.length ? `<span class="attempts">${attempts}</span>` : ''}
     </button>`;
 
