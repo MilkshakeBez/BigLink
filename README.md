@@ -32,11 +32,13 @@ Repo **Settings → Pages → Deploy from a branch → `main` / root**. It will 
 | `js/game.js` | The rules (no screen code) |
 | `js/main.js` | Draws the screen and handles taps and keys |
 | `js/puzzles.js` | Loads puzzles and picks today's |
-| `js/leaderboard.js` | Country leaderboard — **mock data**, ready to swap for a real backend |
+| `js/leaderboard.js` | Sends each finished result to Supabase and fetches the Country vs. Country league |
+| `supabase/setup.sql` | The Supabase tables and rules (run once in the SQL Editor) |
+| `supabase/players-per-day.sql` | Players-per-day chart query for the SQL Editor |
 | `js/storage.js` | Stats, country and today's progress, saved on the player's device |
 | `js/share.js` | The share text |
 | `js/othergames.js` | The "Play other games" button and the Daily Heist / Pin Lock Rivals cards on the summary (shows "Played today ✓" once you have finished one on this phone) |
-| `tests/` | Rule tests: `node --test tests/game.test.mjs` (or `npm test`); publisher tests: `python3 -m unittest tests/test_publish.py` |
+| `tests/` | Rule and league tests: `node --test tests/game.test.mjs tests/leaderboard.test.mjs` (or `npm test`); publisher tests: `python3 -m unittest tests/test_publish.py` |
 
 ## Where the puzzles come from
 
@@ -70,5 +72,23 @@ The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at 
 - The Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
 - Once the first word is solved you can tap the second or third word to complete further clues: every letter costs a guess, right or wrong. Letters already used on the clue words stay greyed out on the keyboard, even after switching to the Big Link and back, and a letter with nothing left to reveal in that word is free (it does nothing).
 - First visit: players pick their country before the first puzzle.
-- Country vs. Country league: hidden until a real backend returns results from at least two countries (see `js/leaderboard.js`).
+- Country vs. Country league: hidden until Supabase returns results from at least two countries (see below). Ranked by average guesses, lowest first; a loss counts as 10.
 - Stats: current streak, average guesses (a loss counts as 10), win rate.
+
+## Player results and the Country vs. Country league (Supabase)
+
+When a player finishes today's puzzle, the game sends one row to Supabase: the puzzle number, their country, guesses used, whether they solved it, and a random id made on their device (so each device counts once a day). No names, no sign-in, nothing they typed. Nobody can read anyone else's result: the game can only ask for each country's totals. With `SUPABASE` in `js/config.js` left empty, nothing is sent and the league stays hidden.
+
+### Turning it on (about 10 minutes, free)
+
+1. At [supabase.com](https://supabase.com), create a new project (e.g. `big-link`), region London. Save the database password somewhere; the game never needs it.
+2. Open **SQL Editor → New query**, paste in everything from `supabase/setup.sql`, and click **Run**. You should see "Success". (Safe to run again.)
+3. Open **Project Settings → API Keys** (or **Data API**) and copy the **Project URL** (`https://….supabase.co`) and the **publishable key** (`sb_publishable_…`).
+4. Paste both into `SUPABASE` in `js/config.js`. Both are safe to publish. **Never** use the secret / `service_role` key.
+
+No sign-in settings are needed (unlike Pin Lock Rivals). The league appears once results from two or more countries come in. Free projects pause after a week with no visits; a daily game keeps it awake.
+
+### Players per day
+
+Paste `supabase/players-per-day.sql` into **SQL Editor** and click **Run**, then switch the results to **Chart**.
+
