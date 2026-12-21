@@ -97,6 +97,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .mini { width: 20px; height: 22px; border-radius: 5px; font-size: 12px; border-width: 1.5px; background: #EFE2C8; border-color: #DCC59E; color: #8A6A4E; box-shadow: none; }
 
 /* ---------- Banner + keyboard ---------- */
+.link-slot { display: none; }  /* used only in the side-by-side view, see the end of this file */
 .banner-wrap { flex-shrink: 0; padding: 0 12px 8px; }
 .banner { min-height: 44px; padding: 6px 8px 6px 14px; border-radius: 12px; border: 1.5px solid var(--active); background: var(--active); color: #FBF5EA; display: flex; align-items: center; gap: 10px; }
 .banner svg { flex-shrink: 0; }
@@ -263,13 +264,19 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(420px, 560px);
-    grid-template-rows: auto 1fr auto auto 1fr;
+    grid-template-rows: auto 1fr auto auto auto 1fr;
     column-gap: 40px; padding: 0 40px;
   }
   .header { grid-column: 1 / -1; grid-row: 1; margin: 0 -40px; }
   .stage { grid-column: 1; grid-row: 2 / -1; padding: 24px 0; }
-  .banner-wrap { grid-column: 2; grid-row: 3; max-width: none; padding: 0 0 14px; }
-  .keyboard { grid-column: 2; grid-row: 4; border: 1.5px solid var(--rule); border-radius: 18px; padding: 18px 14px; }
+  .link-slot { display: block; grid-column: 2; grid-row: 3; padding-bottom: 14px; }
+  .link-slot .link-panel { margin: 0; width: 100%; padding: 16px 16px 14px; }
+  .link-slot .link-panel.active, .link-slot .link-panel.won { padding: 15px 15px 13px; }
+  .link-slot .link-title b { font-size: 20px; }
+  .link-slot .link-tiles { gap: 10px; margin-top: 12px; }
+  .link-slot .link-tiles .tl { width: 68px; height: 68px; font-size: 34px; border-radius: 13px; }
+  .banner-wrap { grid-column: 2; grid-row: 4; max-width: none; padding: 0 0 14px; }
+  .keyboard { grid-column: 2; grid-row: 5; border: 1.5px solid var(--rule); border-radius: 18px; padding: 18px 14px; }
   .key { height: 58px; }
   #overlay { display: contents; }
 }

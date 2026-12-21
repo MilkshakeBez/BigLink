@@ -17,6 +17,9 @@ const WORD_NAMES = ['first', 'second', 'third'];
 // iPad and desktop get the wide view (see the end of css/styles.css; keep the two in step).
 const WIDE_QUERY = '(min-width: 700px) and (min-height: 600px)';
 const isWide = () => matchMedia(WIDE_QUERY).matches;
+// Landscape iPad and desktop: board left, Big Link + keyboard right.
+const SIDE_QUERY = '(min-width: 1000px) and (min-height: 600px) and (min-aspect-ratio: 5/4)';
+const isSide = () => matchMedia(SIDE_QUERY).matches;
 
 // ?day=+1 / ?day=-3 in the address previews other days' puzzles (for testing the rotation).
 const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
@@ -138,15 +141,15 @@ function render() {
   const attempts = g.attempts.slice(-3).map(w => `<span class="attempt" aria-label="Wrong guess ${w}">${w.split('').map(ch => tile('x', ch, 'mini')).join('')}</span>`).join('');
   const panelCls = g.status === 'won' ? 'won' : linkActive ? 'active' : '';
 
-  let html = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="Guess the Big Link">
+  const linkHtml = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="Guess the Big Link">
       <span class="link-title"><b>THE BIG LINK</b><span>· ${p.link.length} letters</span></span>
       <span class="link-tiles">${linkTiles}</span>
-      <span class="bar ${linkActive ? 'on' : ''}" style="width:${p.link.length * 64 - 8}px"><i></i></span>
+      <span class="bar ${linkActive ? 'on' : ''}" style="width:${isSide() ? p.link.length * 78 - 10 : p.link.length * 64 - 8}px"><i></i></span>
       ${g.attempts.length ? `<span class="attempts">${attempts}</span>` : ''}
     </button>`;
 
   // Columns
-  html += `<div class="columns">`;
+  let html = `<div class="columns">`;
   p.words.forEach((word, wi) => {
     const id = 'w' + wi;
     const active = playing && g.focus === id;
@@ -171,7 +174,10 @@ function render() {
       </button>`;
   });
   html += `</div>`;
-  $('board').innerHTML = html;
+  // Side-by-side view: the Big Link sits above the keyboard, so the clue words get the whole left side.
+  app.side = isSide();
+  $('linkSlot').innerHTML = app.side ? linkHtml : '';
+  $('board').innerHTML = app.side ? html : linkHtml + html;
 
   // Banner
   let b;
@@ -347,7 +353,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') { e.preventDefault(); onBackspace(); }
 });
 
-window.addEventListener('resize', () => { fitBoard(); if (app.modal === 'help') placeHelp(); });
+window.addEventListener('resize', () => { if (app.game && isSide() !== app.side) render(); else fitBoard(); if (app.modal === 'help') placeHelp(); });
 
 // Tick the countdown; roll over to the new puzzle at midnight.
 setInterval(() => {
