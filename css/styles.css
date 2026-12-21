@@ -97,6 +97,7 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .mini { width: 20px; height: 22px; border-radius: 5px; font-size: 12px; border-width: 1.5px; background: #EFE2C8; border-color: #DCC59E; color: #8A6A4E; box-shadow: none; }
 
 /* ---------- Banner + keyboard ---------- */
+.link-slot { display: none; }  /* used only in the side-by-side view, see the end of this file */
 .banner-wrap { flex-shrink: 0; padding: 0 12px 8px; }
 .banner { min-height: 44px; padding: 6px 8px 6px 14px; border-radius: 12px; border: 1.5px solid var(--active); background: var(--active); color: #FBF5EA; display: flex; align-items: center; gap: 10px; }
 .banner svg { flex-shrink: 0; }
@@ -224,4 +225,64 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .pop, .shake { animation: none; }
   .key:active { transform: none; }
   .help-ring { transition: none; }
+}
+
+/* ---------- Wide view: iPad and desktop ----------
+   Phones (and phones turned sideways, which are short) keep the mobile layout above.
+   Wider, taller screens get a full-width header, a bigger board and a bigger keyboard.
+   Keep the min-width/min-height in step with WIDE_QUERY in js/main.js. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .app { max-width: none; }
+  .header { height: 80px; padding: 0 28px; }
+  .wordmark { font-size: 32px; }
+  .flag-pill { height: 44px; font-size: 15px; }
+  .help-btn { width: 38px; height: 38px; }
+  .counter { padding: 7px 14px 8px; }
+  .counter-num { font-size: 17px; }
+  .pip { width: 9px; height: 9px; }
+  .stage { align-items: center; padding: 16px 0; }
+  .banner-wrap { width: 100%; max-width: 640px; margin: 0 auto; padding-bottom: 14px; }
+  .banner { min-height: 52px; }
+  .banner-text b { font-size: 13px; }
+  .banner-text span { font-size: 12.5px; line-height: 16px; }
+  .keyboard { padding: 16px 16px calc(18px + env(safe-area-inset-bottom)); gap: 10px; }
+  .kb-row { gap: 7px; }
+  .key { max-width: 56px; height: 58px; font-size: 22px; border-radius: 10px; }
+  .key.wide { max-width: 92px; font-size: 13px; }
+  .scrim, .scrim.summary { align-items: center; padding: 24px; }
+  .modal { max-width: 440px; }
+  .summary-card { max-width: 460px; }
+}
+@media (min-width: 700px) and (min-height: 600px) and (max-height: 820px) {
+  .key { height: 50px; }
+  .keyboard { gap: 8px; padding-top: 12px; }
+}
+
+/* Landscape iPad and desktop: board on the left, banner and keyboard on the right,
+   so the board can use the full height of the screen. */
+@media (min-width: 1000px) and (min-height: 600px) and (min-aspect-ratio: 5/4) {
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(420px, 560px);
+    grid-template-rows: auto 1fr auto auto auto 1fr;
+    column-gap: 40px; padding: 0 40px;
+  }
+  .header { grid-column: 1 / -1; grid-row: 1; margin: 0 -40px; }
+  .stage { grid-column: 1; grid-row: 2 / -1; padding: 24px 0; }
+  .link-slot { display: block; grid-column: 2; grid-row: 3; padding-bottom: 14px; }
+  /* Sized to match the clue tiles on the left, which grow with the screen. */
+  .link-slot .link-panel { margin: 0; width: 100%; padding: 22px 22px 20px; border-radius: 22px; }
+  .link-slot .link-panel.active, .link-slot .link-panel.won { padding: 21px 21px 19px; }
+  .link-slot .link-title { height: 30px; gap: 10px; }
+  .link-slot .link-title b { font-size: 28px; }
+  .link-slot .link-title span { font-size: 15px; }
+  .link-slot .link-tiles { width: 100%; justify-content: center; gap: 12px; margin-top: 18px; }
+  .link-slot .link-tiles .tl { flex: 0 1 92px; width: auto; height: auto; aspect-ratio: 1; font-size: 46px; border-radius: 15px; }
+  .link-slot .bar { max-width: 100%; margin-top: 14px; }
+  .link-slot .attempts { height: 30px; margin-top: 12px; }
+  .link-slot .mini { width: 26px; height: 28px; font-size: 15px; }
+  .banner-wrap { grid-column: 2; grid-row: 4; max-width: none; padding: 0 0 14px; }
+  .keyboard { grid-column: 2; grid-row: 5; border: 1.5px solid var(--rule); border-radius: 18px; padding: 18px 14px; }
+  .key { height: 58px; }
+  #overlay { display: contents; }
 }
