@@ -70,7 +70,7 @@ The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at 
 - 8 guesses, shared across the whole board. Using them all ends the round.
 - First word: right letters are free; wrong letters cost a guess. Right or wrong, every letter guessed here also fills in wherever it appears in the other two words, at no extra cost.
 - The Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
-- Once the first word is solved you can tap the second or third word to complete further clues: every new letter costs a guess, right or wrong. Letters guessed on the first word are never charged again. Letters already used on the clue words stay greyed out on the keyboard, even after switching to the Big Link and back, and a letter with nothing left to reveal in that word is free (it does nothing).
+- Once the first word is solved you can tap the second or third word to complete further clues: every new letter costs a guess, right or wrong. Letters guessed on the first word are never charged again. The second and third words keep separate keyboards: a letter guessed on one is still available on the other, and costs a guess there. A greyed-out key is always finished with: it was guessed on the first word, or is already showing in that word. It does nothing and costs nothing.
 - First visit: players pick their country before the first puzzle.
 - Country vs. Country league: hidden until Supabase returns results from at least two countries (see below). Ranked by average guesses, lowest first; a loss counts as 8.
 - Stats: current streak, average guesses (a loss counts as 8), win rate.

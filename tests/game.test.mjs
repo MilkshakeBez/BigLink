@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedLetters } from '../js/game.js';
+import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedUp, catchUp } from '../js/game.js';
 import { MAX_GUESSES } from '../js/config.js';
 import { validatePuzzle, puzzleFor, puzzleNumberFor, msUntilNextPuzzle, dateForPuzzle } from '../js/puzzles.js';
 import { recordResult } from '../js/storage.js';
@@ -108,17 +108,39 @@ test('using all 8 guesses ends the round as a loss and reveals the board', () =>
   assert.ok(s.tiles.every(row => row.every(Boolean)));
 });
 
-test('letters used on the clue words are remembered, and ones with nothing left to show are free', () => {
+test('greyed-out letters are always finished with: pressing one is free, and they survive a trip to the Big Link', () => {
   let s = type(newRound(STAR), STAR, 'ZPACE');          // solve SPACE (Z is a miss)
-  s = setFocus(s, 'link');
-  s = setFocus(s, 'w1');                                 // switch back down to SPARKLE
-  assert.deepEqual(usedLetters(s).sort(), ['A', 'C', 'E', 'P', 'Z']);
-  const before = s.guesses;
-  s = pressLetter(s, STAR, 'P').state;                   // P already cascaded into SPARKLE: no charge
-  assert.equal(s.guesses, before);
-  s = pressLetter(s, STAR, 'K').state;                   // a new letter still costs
-  assert.equal(s.guesses, before + 1);
-  assert.ok(usedLetters(s).includes('K'));
+  s = setFocus(setFocus(s, 'link'), 'w1');               // up to the Big Link, then back down to SPARKLE
+  'ZPACES'.split('').forEach(L => assert.ok(usedUp(s, STAR, 1, L), L));
+  assert.equal(type(s, STAR, 'ZPACES').guesses, s.guesses);
+});
+
+test('the second and third words keep separate keyboards', () => {
+  const p = { link: 'SNOW', words: ['ICE', 'FLAKE', 'FROST'], starters: [[0], [1], [2]] };
+  let s = setFocus(type(newRound(p), p, 'CE'), 'w1');
+  s = pressLetter(s, p, 'F').state;
+  assert.equal(s.guesses, 1);
+  assert.equal(s.tiles[2][0], null);                     // F isn't given away on the third word
+  s = setFocus(s, 'w2');
+  assert.equal(usedUp(s, p, 2, 'F'), false);             // and its key isn't greyed out there
+  s = pressLetter(s, p, 'F').state;
+  assert.equal(s.guesses, 2);
+  assert.equal(s.tiles[2][0], 'filled');
+});
+
+test('no greyed-out letter is ever still hidden, in any sample puzzle', () => {
+  puzzles.forEach(p => {
+    let s = newRound(p);
+    s = type(s, p, 'ES' + p.words[0]);
+    [1, 2].forEach(wi => p.words[wi].split('').forEach((c, k) => { if (usedUp(s, p, wi, c)) assert.ok(s.tiles[wi][k], p.link + c); }));
+  });
+});
+
+test('a game saved under the old rule gets its first-word misses filled in', () => {
+  const s = type(newRound(STAR), STAR, 'RPACE');
+  const old = { ...s, tiles: s.tiles.map((r, wi) => r.map((x, k) => (wi && STAR.words[wi][k] === 'R' && x === 'cascade' ? null : x))) };
+  assert.ok(old.tiles[2].filter(Boolean).length < s.tiles[2].filter(Boolean).length);
+  assert.deepEqual(catchUp(old, STAR).tiles, s.tiles);
 });
 
 test('winning reveals the rest as solved', () => {
