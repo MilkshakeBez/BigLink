@@ -195,8 +195,8 @@ function render() {
   else if (g.status === 'lost' && !app.wrongFlash) b = { cls: 'lost', t: 'OUT OF GUESSES', s: `The link was ${p.link}. Back at midnight.` };
   else if (app.wrongFlash) b = { cls: 'wrong', t: 'NOT THE LINK', s: 'That cost a guess. Try another word.' };
   else if (g.focus === 'link') b = { cls: '', t: 'GUESSING · THE BIG LINK', s: 'Type the word, then Enter. Wrong words cost a guess.' };
-  else if (g.focus === 'w0') b = { cls: '', t: 'GUESSING · FIRST WORD', s: 'One letter at a time. Right letters cascade into the other words.' };
-  else b = { cls: '', t: `COMPLETING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} CLUE`, s: 'Every letter costs a guess. Used letters are greyed out.' };
+  else if (g.focus === 'w0') b = { cls: '', t: 'GUESSING · FIRST WORD', s: 'Every letter you guess fills in the other words too.' };
+  else b = { cls: '', t: `COMPLETING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} CLUE`, s: 'New letters cost a guess. Used letters are greyed out.' };
   const arrowColour = b.cls === 'wrong' ? '#7A3520' : b.cls ? '#2E231C' : '#FBF5EA';
   $('banner').className = `banner ${b.cls}`;
   $('banner').innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${arrowColour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>
@@ -289,7 +289,7 @@ function summaryHTML() {
 
 const HELP = [
   { target: 'w0', title: 'Start here', text: 'Start with the first word. Tap letters on the keyboard; wrong ones cost a guess.' },
-  { target: 'cols', title: 'Cascade', text: 'Every right letter drops into the matching spots in the other two words, free. Once the first word is solved, tap either to complete further clues.' },
+  { target: 'cols', title: 'Cascade', text: 'Every letter you guess, right or wrong, also drops into the matching spots in the other two words. Once the first word is solved, tap either to complete further clues.' },
   { target: 'link', title: 'The Big Link', text: 'The word that links all three. Tap it to guess at any time. Whole words only.' },
   { target: 'counter', title: 'Target', text: `You have ${MAX_GUESSES} guesses, shared across everything. Find the Big Link before they run out.` }
 ];
