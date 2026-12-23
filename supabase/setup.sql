@@ -22,7 +22,7 @@ create table if not exists public.results (
   puzzle_no  int         not null check (puzzle_no >= 1),
   device     uuid        not null,
   country    text        not null check (country in ('UK', 'USA', 'IN', 'CA', 'AU', 'JP')),
-  guesses    int         not null check (guesses between 0 and 10),
+  guesses    int         not null check (guesses between 0 and 10),   -- the limit is 8 now; early puzzles allowed 10
   won        boolean     not null,
   created_at timestamptz not null default now(),
   primary key (puzzle_no, device)
@@ -40,13 +40,13 @@ revoke all on public.results from anon, authenticated;
 grant insert on public.results to anon, authenticated;
 
 -- ---------- the league ----------
--- A loss counts as 10 guesses, the same as the player's own AVG GUESSES. Lowest average ranks first.
+-- A loss counts as the full allowance (its row holds the limit that day: 8 now, 10 before), the same as the player's own AVG GUESSES. Lowest average ranks first.
 -- TODAY = that puzzle, MONTH = puzzles in the same calendar month (UK), ALL-TIME = everything.
 create or replace function public.league(p_tab text, p_no int)
 returns table (code text, avg numeric, players int)
 language sql stable security definer set search_path = public as $$
   select r.country,
-         round(avg(case when r.won then r.guesses else 10 end), 1),
+         round(avg(r.guesses), 1),
          count(*)::int
   from public.results r
   where r.puzzle_no <= p_no

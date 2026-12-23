@@ -94,16 +94,16 @@ test('wrong Big Link words cost a guess, repeats are free, backspace works', () 
   assert.equal(r.state.guesses, 1);
 });
 
-test('there are 10 guesses', () => {
-  assert.equal(MAX_GUESSES, 10);
+test('there are 8 guesses', () => {
+  assert.equal(MAX_GUESSES, 8);
 });
 
-test('using all 10 guesses ends the round as a loss and reveals the board', () => {
-  let s = type(newRound(STAR), STAR, 'BDFGHIJKL');
-  assert.equal(s.guesses, 9);
+test('using all 8 guesses ends the round as a loss and reveals the board', () => {
+  let s = type(newRound(STAR), STAR, 'BDFGHIJ');
+  assert.equal(s.guesses, 7);
   assert.equal(s.status, 'playing');
   s = type(s, STAR, 'M');
-  assert.equal(s.guesses, 10);
+  assert.equal(s.guesses, 8);
   assert.equal(s.status, 'lost');
   assert.ok(s.tiles.every(row => row.every(Boolean)));
 });
