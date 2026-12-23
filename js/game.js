@@ -55,7 +55,8 @@ export function pressLetter(s, p, L) {
   const wi = Number(s.focus.slice(1));
   const word = p.words[wi];
   if (wordDone(s, wi) || s.tried[wi].includes(L)) return none;
-  if (wi > 0 && alreadyShowing(s, word, wi, L)) return none;   // nothing left to reveal: don't charge
+  // Further clues: nothing left to reveal, or already guessed on the first word and not in this one: don't charge.
+  if (wi > 0 && (alreadyShowing(s, word, wi, L) || (s.tried[0].includes(L) && !word.includes(L)))) return none;
 
   const tiles = s.tiles.map(r => r.slice());
   const tried = s.tried.map(r => r.slice());
@@ -69,9 +70,10 @@ export function pressLetter(s, p, L) {
   });
 
   if (wi === 0) {
-    if (hit) { reveal(); cascade(p, tiles, L, fresh, counter); } else guesses++;   // right letters are free
+    if (hit) reveal(); else guesses++;      // right letters are free
+    cascade(p, tiles, L, fresh, counter);   // right or wrong, the letter fills in on the other two words
   } else {
-    guesses++;                                                                  // further clues always cost
+    guesses++;                                                                  // a new letter on a further clue always costs
     if (hit) reveal();
   }
 

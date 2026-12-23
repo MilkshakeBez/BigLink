@@ -1,7 +1,7 @@
 # BigLink
 The word game, linking three words with one.
 
-**Big Link** is a daily word puzzle. Three clue words run down the screen and one hidden word, the Big Link, connects them. Solve the first word letter by letter; every right letter cascades into the other two. Then find the Big Link before your 10 shared guesses run out.
+**Big Link** is a daily word puzzle. Three clue words run down the screen and one hidden word, the Big Link, connects them. Solve the first word letter by letter; every letter you guess also fills in on the other two. Then find the Big Link before your 10 shared guesses run out.
 
 ## Play it locally
 
@@ -68,9 +68,9 @@ The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at 
 ## Rules as built
 
 - 10 guesses, shared across the whole board. Using them all ends the round.
-- First word: right letters are free and cascade into the other two words; wrong letters cost a guess.
+- First word: right letters are free; wrong letters cost a guess. Right or wrong, every letter guessed here also fills in wherever it appears in the other two words, at no extra cost.
 - The Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
-- Once the first word is solved you can tap the second or third word to complete further clues: every letter costs a guess, right or wrong. Letters already used on the clue words stay greyed out on the keyboard, even after switching to the Big Link and back, and a letter with nothing left to reveal in that word is free (it does nothing).
+- Once the first word is solved you can tap the second or third word to complete further clues: every new letter costs a guess, right or wrong. Letters guessed on the first word are never charged again. Letters already used on the clue words stay greyed out on the keyboard, even after switching to the Big Link and back, and a letter with nothing left to reveal in that word is free (it does nothing).
 - First visit: players pick their country before the first puzzle.
 - Country vs. Country league: hidden until Supabase returns results from at least two countries (see below). Ranked by average guesses, lowest first; a loss counts as 10.
 - Stats: current streak, average guesses (a loss counts as 10), win rate.

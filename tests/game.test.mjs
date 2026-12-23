@@ -42,6 +42,17 @@ test('right letters in the first word are free and cascade; wrong ones cost', ()
   assert.equal(s.guesses, 1);
 });
 
+test('a wrong letter in the first word still fills in on the other two, for one guess', () => {
+  let s = pressLetter(newRound(STAR), STAR, 'R').state;  // not in SPACE, but in SPARKLE and ENERGY
+  assert.equal(s.guesses, 1);
+  STAR.words.slice(1).forEach((w, i) => w.split('').forEach((c, k) => { if (c === 'R') assert.ok(s.tiles[i + 1][k]); }));
+  s = type(s, STAR, 'ZPACE');
+  assert.equal(s.guesses, 2);
+  s = setFocus(s, 'w2');
+  s = type(s, STAR, 'RZ');                               // both already guessed on the first word: no charge
+  assert.equal(s.guesses, 2);
+});
+
 test('solving the first word moves focus to the Big Link', () => {
   const s = type(newRound(STAR), STAR, 'PACE');
   assert.equal(s.focus, 'link');
