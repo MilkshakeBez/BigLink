@@ -55,8 +55,7 @@ export function pressLetter(s, p, L) {
   const wi = Number(s.focus.slice(1));
   const word = p.words[wi];
   if (wordDone(s, wi) || s.tried[wi].includes(L)) return none;
-  // Further clues: nothing left to reveal, or already guessed on the first word and not in this one: don't charge.
-  if (wi > 0 && (alreadyShowing(s, word, wi, L) || (s.tried[0].includes(L) && !word.includes(L)))) return none;
+  if (wi > 0 && usedUp(s, p, wi, L)) return none;   // greyed out: does nothing, costs nothing
 
   const tiles = s.tiles.map(r => r.slice());
   const tried = s.tried.map(r => r.slice());
@@ -88,9 +87,18 @@ export function alreadyShowing(s, word, wi, L) {
   return word.includes(L) && word.split('').every((c, k) => c !== L || s.tiles[wi][k]);
 }
 
-// Letters the player has already used on the clue words (any of the three), for dulling the keyboard.
-export function usedLetters(s) {
-  return [...new Set(s.tried.flat())];
+// True when a further clue has nothing left to gain from L: it was guessed on the first word, or is already on show.
+// These are the greyed-out keys. The second and third words keep separate keyboards.
+export function usedUp(s, p, wi, L) {
+  return s.tried[0].includes(L) || alreadyShowing(s, p.words[wi], wi, L);
+}
+
+// A game saved before first-word misses filled in: fill them in now, so no greyed-out letter is still hidden.
+export function catchUp(s, p) {
+  if (s.status !== 'playing') return s;
+  const tiles = s.tiles.map(r => r.slice());
+  s.tried[0].forEach(L => cascade(p, tiles, L, {}, { n: 0 }));
+  return { ...s, tiles };
 }
 
 export function backspace(s) {

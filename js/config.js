@@ -1,6 +1,6 @@
 // Game-wide settings. Change these in one place.
 
-export const MAX_GUESSES = 10;
+export const MAX_GUESSES = 8;
 
 // Puzzle #1 went out on this date (year, month 0-11, day), UK time. Puzzle numbers count up from here.
 export const LAUNCH_DATE = [2026, 10, 9]; // 9 Nov 2026

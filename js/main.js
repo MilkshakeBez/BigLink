@@ -2,7 +2,7 @@
 
 import { MAX_GUESSES, COUNTRIES, OTHER_GAMES, countryBy } from './config.js';
 import { loadPuzzles, loadDay, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
-import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone, usedLetters, alreadyShowing } from './game.js';
+import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone, usedUp, catchUp } from './game.js';
 import { Storage, recordResult } from './storage.js';
 import { LeaderboardService, TABS, MIN_COUNTRIES } from './leaderboard.js';
 import { shareText, shareResult } from './share.js';
@@ -203,15 +203,14 @@ function render() {
     <span class="banner-text"><b>${b.t}</b><span>${b.s}</span></span>
     ${!playing && app.modal !== 'summary' ? '<button class="btn-summary" data-action="open-summary">SUMMARY</button>' : ''}`;
 
-  // Keyboard. On the further clues, letters already used anywhere on the clue words are greyed out,
-  // so they stay greyed when you switch back from the Big Link.
+  // Keyboard. Each word keeps its own. On the further clues, greyed out always means done: guessed on the
+  // first word or already on show. Letters guessed on the other further clue stay available.
   const wi = g.focus === 'link' ? -1 : Number(g.focus.slice(1));
   const tried = wi < 0 ? [] : g.tried[wi];
   const cur = wi < 0 ? '' : p.words[wi];
-  const used = wi > 0 ? usedLetters(g) : [];
   const keyCls = (L) => {
     if (tried.includes(L)) return cur.includes(L) ? 'hit' : 'miss';
-    if (wi > 0 && (used.includes(L) || alreadyShowing(g, cur, wi, L))) return 'used';
+    if (wi > 0 && usedUp(g, p, wi, L)) return 'used';
     return '';
   };
   const key = (L) => `<button class="key ${keyCls(L)}" data-action="key" data-key="${L}" aria-label="${L}${keyCls(L) ? ', used' : ''}">${L}</button>`;
@@ -398,7 +397,8 @@ async function start() {
   // Today's puzzle from days/ (copied in each night from the private bank); the sample list if it's missing.
   app.p = (await loadDay(app.no)) || puzzleFor(app.puzzles, app.no);
   app.starting = false;
-  app.game = (!app.preview && Storage.getToday(app.no)) || newRound(app.p);
+  const saved = !app.preview && Storage.getToday(app.no);
+  app.game = saved ? catchUp(saved, app.p) : newRound(app.p);
   app.modal = null;
   render();
   app.firstVisit = !Storage.hasCountry();

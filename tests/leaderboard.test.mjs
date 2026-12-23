@@ -44,14 +44,14 @@ test('submit sends one row per puzzle, and a duplicate (409) counts as sent', as
   SUPABASE.url = 'https://example.supabase.co/'; SUPABASE.key = 'sb_publishable_test';
   try {
     fakeSupabase(() => reply(409));
-    assert.equal((await LeaderboardService.submit({ puzzleNo: 43, country: 'JP', guesses: 10, won: false })).ok, true);
+    assert.equal((await LeaderboardService.submit({ puzzleNo: 43, country: 'JP', guesses: 8, won: false })).ok, true);
     assert.equal(calls[0].url, 'https://example.supabase.co/rest/v1/results');
     assert.equal(calls[0].headers.apikey, 'sb_publishable_test');
     const { device, ...rest } = calls[0].body;
     assert.match(device, /^[0-9a-f-]{36}$/);
-    assert.deepEqual(rest, { puzzle_no: 43, country: 'JP', guesses: 10, won: false });
+    assert.deepEqual(rest, { puzzle_no: 43, country: 'JP', guesses: 8, won: false });
     // Same puzzle again: not re-sent. Next puzzle: same device id.
-    await LeaderboardService.submit({ puzzleNo: 43, country: 'JP', guesses: 10, won: false });
+    await LeaderboardService.submit({ puzzleNo: 43, country: 'JP', guesses: 8, won: false });
     assert.equal(calls.length, 1);
     fakeSupabase(() => reply(201));
     await LeaderboardService.submit({ puzzleNo: 44, country: 'JP', guesses: 3, won: true });
