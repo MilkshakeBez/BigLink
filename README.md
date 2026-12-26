@@ -73,7 +73,8 @@ The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at 
 - Completing a word opens the lock. From then on the Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
 - After the unlock, the other two words are further clues: every new letter costs a guess, right or wrong. Letters guessed before the unlock are never charged again. The two further clues keep separate keyboards: a letter guessed on one is still available on the other, and costs a guess there. A greyed-out key is always finished with: it was guessed before the unlock, or is already showing in that word. It does nothing and costs nothing.
 - First visit: players pick their country before the first puzzle.
-- Country vs. Country league: hidden until Supabase returns results from at least two countries (see below). Ranked by average guesses, lowest first; a loss counts as 8.
+- The end of a round: a win pops the Big Link in gold for 3 seconds before the summary opens. A loss holds the last guess in red for 1.5 seconds, then shows the answer for 2.5 seconds. The SUMMARY button skips the wait. Timings are at the top of `js/main.js`.
+- Country vs. Country league: opens once Supabase has results from at least two countries (see below). Until then the summary shows the player's own country with its real average. Ranked by average guesses, lowest first; a loss counts as 8.
 - Stats: current streak, average guesses (a loss counts as 8), win rate.
 
 ## Player results and the Country vs. Country league (Supabase)

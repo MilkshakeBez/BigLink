@@ -21,11 +21,14 @@ const isWide = () => matchMedia(WIDE_QUERY).matches;
 // ?day=+1 / ?day=-3 in the address previews other days' puzzles (for testing the rotation).
 const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
 
+// The end of a round, in milliseconds: a losing guess is held on screen, then the answer shows, then the summary opens.
+const HOLD_LAST_GUESS = 1500, SHOW_ANSWER = 2500, SHOW_WIN = 3000;
+
 const app = {
   puzzles: [], no: 0, p: null,
   game: null,
-  fresh: {}, shake: null, wrongFlash: false, justUnlocked: false, lockHint: false, flashInput: '',
-  modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [],
+  fresh: {}, shake: null, wrongFlash: false, justUnlocked: false, lockHint: false, hold: false, finale: false, flashInput: '',
+  modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [], lbAll: [],
   country: Storage.getCountry(), stats: Storage.getStats(),
   timers: {}
 };
@@ -37,7 +40,7 @@ function later(name, ms, fn) { clearTimeout(app.timers[name]); app.timers[name] 
 function save() { if (!app.preview) Storage.setToday(app.no, app.game); }
 
 function onLetter(L) {
-  if (app.modal || app.wrongFlash) return;
+  if (app.modal || app.wrongFlash || app.hold) return;
   const { state, fresh, missed } = pressLetter(app.game, app.p, L);
   if (state === app.game) return;
   const wasPlaying = app.game.status === 'playing';
@@ -66,18 +69,19 @@ function onEnter() {
   const typed = app.game.linkInput;
   const { state, result } = submitLink(app.game, app.p);
   if (!result) return;
+  const lost = state.status === 'lost';
   if (result === 'win') { app.game = state; save(); onRoundOver(); render(); return; }
   // Wrong (or repeated) word: flash the tiles brick, shake, then clear.
+  app.game = { ...state, linkInput: '' }; save();
   app.game = { ...state, linkInput: typed };
   app.wrongFlash = true; app.shake = 'link';
+  if (lost) { onRoundOver(); render(); return; }
   render();
   later('shake', 360, () => { app.shake = null; render(); });
   later('wrong', reducedMotion() ? 350 : 700, () => {
     app.wrongFlash = false;
     app.game = { ...app.game, linkInput: '' };
-    save();
-    if (app.game.status !== 'playing') onRoundOver();
-    render();
+    save(); render();
   });
 }
 
@@ -101,22 +105,34 @@ function onRoundOver() {
     Storage.setStats(app.stats);
     app.sending = LeaderboardService.submit({ puzzleNo: app.no, country: app.country, guesses: app.game.guesses, won });
   }
-  later('summary', reducedMotion() ? 200 : 1200, () => openModal('summary'));
+  // These redraw the board; stop them so the ending plays through once.
+  ['fresh', 'shake', 'unlocked', 'hint'].forEach(t => clearTimeout(app.timers[t]));
+  app.finale = true;
+  const showSummary = () => { app.finale = false; app.shake = null; app.fresh = {}; if (app.modal) render(); else openModal('summary'); };
+  if (won) { later('summary', SHOW_WIN, showSummary); return; }
+  app.hold = true;
+  later('hold', HOLD_LAST_GUESS, () => {
+    app.hold = false; app.wrongFlash = false; app.shake = null; app.fresh = {};
+    app.game = { ...app.game, linkInput: '' };
+    render();
+    later('summary', SHOW_ANSWER, showSummary);
+  });
 }
 
-// Show the summary straight away, then fill in the league when the numbers arrive (it stays hidden until then).
+// Show the summary straight away, then fill in the country part when the numbers arrive.
 async function loadLeague() {
   await app.sending;   // so today's numbers already include this player's result
-  const tab = app.lbTab, rows = await LeaderboardService.get(tab, app.no);
-  if (app.modal !== 'summary' || app.lbTab !== tab || !rows.length) return;
+  const tab = app.lbTab;
+  const [rows, all] = await Promise.all([LeaderboardService.get(tab, app.no), LeaderboardService.get('ALL-TIME', app.no)]);
+  if (app.modal !== 'summary' || app.lbTab !== tab || !all.length) return;
   const card = document.querySelector('.summary-card'), top = card ? card.scrollTop : 0;
-  app.lbRows = rows; render();
+  app.lbRows = rows; app.lbAll = all; render();
   const again = document.querySelector('.summary-card'); if (again) again.scrollTop = top;
 }
 
 async function openModal(name) {
   app.modal = name;
-  if (name === 'summary') loadLeague();
+  if (name === 'summary') { clearTimeout(app.timers.summary); app.finale = false; loadLeague(); }
   if (name === 'help') app.helpStep = 0;
   if (name === 'country') { app.countryOpen = app.firstVisit; app.countryPick = null; }
   render();
@@ -136,7 +152,10 @@ function render() {
   const g = app.game, p = app.p;
   const playing = g.status === 'playing';
   const linkActive = playing && g.focus === 'link';
-  const unlocked = !playing || linkUnlocked(g);
+  const over = !playing && !app.hold;       // the ending is showing: the winning word, or the answer
+  const lostOn = g.status === 'lost' ? g.last : null;      // the letter that used up the last guess, if it was a letter
+  // Losing fills in every word, so look only at what the player had found.
+  const unlocked = g.status === 'won' || g.tiles.some(r => r.every(x => x && x !== 'lost'));
 
   // Header
   const c = countryBy(app.country);
@@ -151,17 +170,18 @@ function render() {
   const linkTiles = p.link.split('').map((ch, i) => {
     let kind = 'open', shown = '';
     if (g.status === 'won') { kind = 'solved'; shown = ch; }
-    else if (g.status === 'lost' && !app.wrongFlash) { kind = 'lost'; shown = ch; }
+    else if (g.status === 'lost' && !app.hold) { kind = 'answer'; shown = ch; }
     else if (app.wrongFlash) { kind = 'wrong'; shown = g.linkInput[i]; }
     else if (!unlocked) kind = 'locked';
     else if (g.linkInput[i]) { kind = 'typed'; shown = g.linkInput[i]; }
-    return tile(kind, shown, '', '', `Big Link letter ${i + 1}${shown ? ', ' + shown : ', empty'}`);
+    const reveal = app.finale && over;
+    return tile(kind, shown, reveal ? 'final' : '', reveal ? `animation-delay:${i * 110}ms` : '', `Big Link letter ${i + 1}${shown ? ', ' + shown : ', empty'}`);
   }).join('');
-  const attempts = g.attempts.slice(-3).map(w => `<span class="attempt" aria-label="Wrong guess ${w}">${w.split('').map(ch => tile('x', ch, 'mini')).join('')}</span>`).join('');
-  const panelCls = g.status === 'won' ? 'won' : linkActive ? 'active' : unlocked ? '' : 'locked';
+  const attempts = g.attempts.slice(-3).map((w, i, all) => `<span class="attempt ${over && g.status === 'lost' && !g.last && i === all.length - 1 ? 'last' : ''}" aria-label="Wrong guess ${w}">${w.split('').map(ch => tile('x', ch, 'mini')).join('')}</span>`).join('');
+  const panelCls = g.status === 'won' ? 'won' : app.wrongFlash && app.hold ? 'miss' : over ? 'lost' : linkActive ? 'active' : unlocked ? '' : 'locked';
 
   const linkHtml = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="${unlocked ? 'Guess the Big Link' : 'The Big Link, locked. Complete any word to unlock it'}">
-      <span class="link-title"><b>THE BIG LINK</b><span>· ${p.link.length} letters</span></span>
+      <span class="link-title"><b>THE BIG LINK</b><span>· ${over && g.status === 'lost' ? 'the answer' : p.link.length + ' letters'}</span></span>
       <span class="link-tiles">${linkTiles}</span>
       <span class="bar ${linkActive ? 'on' : ''}" style="width:${p.link.length * 64 - 8}px"><i></i></span>
       ${g.attempts.length ? `<span class="attempts">${attempts}</span>` : ''}
@@ -173,18 +193,19 @@ function render() {
     </div>`;
 
   // The three words, one per row
-  let html = `<div class="words" data-help="words">`;
+  let html = `<div class="words ${over ? 'over' : ''}" data-help="words">`;
   p.words.forEach((word, wi) => {
     const id = 'w' + wi;
     const active = playing && g.focus === id;
     const done = playing && wordDone(g, wi);
     const tiles = word.split('').map((ch, k) => {
-      const s = g.tiles[wi][k];
+      const s = app.hold && g.tiles[wi][k] === 'lost' ? null : g.tiles[wi][k];
+      const mark = lostOn && lostOn.wi === wi && lostOn.L === ch ? 'lastguess' : '';
       const fi = app.fresh[wi + '-' + k];
-      return tile(done ? 'solved' : s || 'empty', s ? ch : '', fi !== undefined ? 'pop' : '', fi !== undefined ? `animation-delay:${fi * 60}ms` : '',
+      return tile(done ? 'solved' : s || 'empty', s ? ch : '', `${fi !== undefined ? 'pop' : ''} ${mark}`, fi !== undefined ? `animation-delay:${fi * 60}ms` : '',
         `Letter ${k + 1}, ${s ? ch + ', ' + s : 'hidden'}`);
     }).join('');
-    html += `<button class="word ${active ? 'active' : ''} ${playing && !active && !done ? 'dim' : ''} ${app.shake === id ? 'shake' : ''}" data-action="focus" data-target="${id}"
+    html += `<button class="word ${active ? 'active' : ''} ${lostOn && lostOn.wi === wi ? 'lastword' : ''} ${playing && !active && !done ? 'dim' : ''} ${app.shake === id ? 'shake' : ''}" data-action="focus" data-target="${id}"
         ${canFocus(g, id) ? '' : 'disabled'} aria-pressed="${active}" aria-label="${done ? `The ${WORD_NAMES[wi]} word, complete` : `Guess the ${WORD_NAMES[wi]} word`}">${tiles}</button>`;
   });
   html += `</div>`;
@@ -192,8 +213,11 @@ function render() {
 
   // Banner
   let b;
-  if (g.status === 'won' && !app.wrongFlash) b = { cls: 'won', t: `SOLVED IN ${g.guesses} / ${MAX_GUESSES}`, s: 'Nicely linked. See how your country did.' };
-  else if (g.status === 'lost' && !app.wrongFlash) b = { cls: 'lost', t: 'OUT OF GUESSES', s: `The link was ${p.link}. Back at midnight.` };
+  if (app.hold) b = lostOn
+    ? { cls: 'wrong', t: `LAST GUESS · ${lostOn.L}`, s: p.words[lostOn.wi].includes(lostOn.L) ? 'That letter fits, but it used your last guess.' : 'Not in this word, and that was your last guess.' }
+    : { cls: 'wrong', t: 'NOT THE LINK', s: 'That was your last guess.' };
+  else if (g.status === 'won') b = { cls: 'won', t: `SOLVED IN ${g.guesses} / ${MAX_GUESSES}`, s: 'Nicely linked. See how your country did.' };
+  else if (g.status === 'lost') b = { cls: 'lost', t: 'OUT OF GUESSES', s: `The link was ${p.link}. Back at midnight.` };
   else if (app.wrongFlash) b = { cls: 'wrong', t: 'NOT THE LINK', s: 'That cost a guess. Try another word.' };
   else if (app.lockHint) b = { cls: '', t: 'THE BIG LINK IS LOCKED', s: 'Complete any one of the three words to unlock it.' };
   else if (g.focus === 'link') b = { cls: '', t: `${app.justUnlocked ? 'UNLOCKED' : 'GUESSING'} · THE BIG LINK`, s: 'Type the word, then Enter. Wrong words cost a guess.' };
@@ -203,7 +227,7 @@ function render() {
   $('banner').className = `banner ${b.cls}`;
   $('banner').innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${arrowColour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>
     <span class="banner-text"><b>${b.t}</b><span>${b.s}</span></span>
-    ${!playing && app.modal !== 'summary' ? '<button class="btn-summary" data-action="open-summary">SUMMARY</button>' : ''}`;
+    ${over && app.modal !== 'summary' ? '<button class="btn-summary" data-action="open-summary">SUMMARY</button>' : ''}`;
 
   // Keyboard. Each word keeps its own. Greyed out always means done: guessed before the
   // unlock or already on show. Letters guessed on the other further clue stay available.
@@ -211,12 +235,14 @@ function render() {
   const tried = wi < 0 ? [] : g.tried[wi];
   const cur = wi < 0 ? '' : p.words[wi];
   const keyCls = (L) => {
+    if (lostOn) return L === lostOn.L ? 'final' : '';
     if (tried.includes(L)) return cur.includes(L) ? 'hit' : 'miss';
     if (wi >= 0 && usedUp(g, p, wi, L)) return 'used';
     return '';
   };
   const key = (L) => `<button class="key ${keyCls(L)}" data-action="key" data-key="${L}" aria-label="${L}${keyCls(L) ? ', used' : ''}">${L}</button>`;
   const enterOn = linkActive && !app.wrongFlash && g.linkInput.length === p.link.length;
+  $('keyboard').classList.toggle('over', !playing);
   $('keyboard').innerHTML = `
     <div class="kb-row">${'QWERTYUIOP'.split('').map(key).join('')}</div>
     <div class="kb-row">${'ASDFGHJKL'.split('').map(key).join('')}</div>
@@ -270,8 +296,9 @@ function summaryHTML() {
     const note = plus ? '+1 added' : (r.players >= 100000 ? Math.round(r.players / 1000) + 'k' : r.players.toLocaleString('en-GB'));
     return `<div class="lb-row ${me ? 'me' : ''}"><span class="rank">${ordinal(r.rank)}</span><span class="name">${rc.flag} ${rc.name} <em>· ${r.avg.toFixed(1)} avg</em></span><span class="note ${plus ? 'plus' : ''}">${note}</span></div>`;
   }).join('');
-  // The league only shows once real results from more than one country come back.
-  const leagueOpen = new Set(app.lbRows.map(r => r.code)).size >= MIN_COUNTRIES;
+  // The league opens once more than one country has real results. Until then the player's own country shows, with its real average.
+  const leagueOpen = app.lbAll.length >= MIN_COUNTRIES;
+  const mine = app.lbAll.find(r => r.code === app.country);
   const ms = msUntilNextPuzzle();
   const cd = `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}`;
   return `<div class="scrim summary" data-action="scrim"><div class="modal summary-card" role="dialog" aria-label="Round summary">
@@ -287,7 +314,9 @@ function summaryHTML() {
     ${leagueOpen ? `<div class="rule-head">COUNTRY VS. COUNTRY</div>
     <div class="tabs" role="tablist">${TABS.map(t => `<button role="tab" data-action="tab" data-tab="${t}" aria-selected="${app.lbTab === t}">${t}</button>`).join('')}</div>
     <div>${rows}</div>
-    <div class="contribution">Your ${won ? `${g.guesses}/${MAX_GUESSES} ` : ''}result counted for ${c.flag} ${c.code} today.</div>` : ''}
+    <div class="contribution">Your ${won ? `${g.guesses}/${MAX_GUESSES} ` : ''}result counted for ${c.flag} ${c.code} today.</div>` : `<div class="rule-head">YOUR COUNTRY</div>
+    <div class="home-country"><span class="home-flag">${c.flag}</span><span class="home-name"><b>${c.name}</b><span>${mine ? `${mine.players.toLocaleString('en-GB')} ${mine.players === 1 ? 'result' : 'results'} so far` : 'Your results count towards it'}</span></span>${mine ? `<span class="home-avg"><b>${mine.avg.toFixed(1)}</b><span>AVG GUESSES</span></span>` : ''}</div>
+    ${app.lbAll.length ? '<div class="contribution">The Country vs. Country league opens when a second country joins in.</div>' : ''}`}
     <div class="countdown"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6A5545" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>NEXT PUZZLE IN <b id="countdown">${cd}</b></div>
     <button class="og-play" type="button" aria-controls="otherGames"><span>PLAY OTHER GAMES</span><span class="og-play__go" aria-hidden="true"><svg width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v15M2 11l6 6 6-6"/></svg></span></button>
     <div class="og-cards" id="otherGames">${OTHER_GAMES.map(og => `<a class="og-card og-card--${og.id}" data-game="${og.id}" href="${og.url}" target="_blank" rel="noopener" aria-label="${og.name}. ${og.tagline}. Opens in a new tab."><span><span class="og-card__name">${og.name}</span><span class="og-card__sub">${og.tagline}</span></span><span class="og-card__go" aria-hidden="true"><svg width="20" height="16" viewBox="0 0 20 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h15M11 2l6 6-6 6"/></svg></span></a>`).join('')}</div>

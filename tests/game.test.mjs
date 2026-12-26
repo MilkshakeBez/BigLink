@@ -177,6 +177,15 @@ test('a game saved under the old rules carries on: top-word letters are shared, 
   assert.equal(catchUp(early, STAR).linkInput, '');
 });
 
+test('the guess that ended the round is remembered, so the board can point at it', () => {
+  assert.deepEqual(type(newRound(STAR), STAR, 'BDFGHIJM').last, { wi: 0, L: 'M' });
+  let s = type(newRound(STAR), STAR, 'BDFGHIJPACE');      // 7 used, SPACE complete
+  assert.deepEqual(pressLetter(setFocus(s, 'w1'), STAR, 'K').state.last, { wi: 1, L: 'K' });
+  s = submitLink(type(s, STAR, 'MOON'), STAR).state;
+  assert.equal(s.status, 'lost');
+  assert.equal(s.last, null);                            // lost on a Big Link word: that's in attempts
+});
+
 test('winning reveals the rest as solved', () => {
   let s = setFocus(type(newRound(STAR), STAR, 'PACE'), 'link');
   s = submitLink(type(s, STAR, 'STAR'), STAR).state;

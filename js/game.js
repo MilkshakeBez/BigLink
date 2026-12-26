@@ -23,6 +23,7 @@ export function newRound(p) {
     guesses: 0,
     linkInput: '',
     attempts: [],           // wrong Big Link words
+    last: null,             // the last letter that cost a guess, { wi, L }, or null if it was a Big Link word
     status: 'playing'       // 'playing' | 'won' | 'lost'
   };
 }
@@ -83,7 +84,7 @@ export function pressLetter(s, p, L) {
     if (hit) reveal();
   }
 
-  let next = { ...s, tiles, tried, shared, guesses };
+  let next = { ...s, tiles, tried, shared, guesses, last: guesses > s.guesses ? { wi, L } : s.last };
   if (wordDone(next, wi) || (!wasUnlocked && linkUnlocked(next))) next.focus = 'link';
   if (guesses >= MAX_GUESSES) next = finish(next, false);
   return { state: next, fresh, missed: !hit };
@@ -123,7 +124,7 @@ export function submitLink(s, p) {
   const g = s.linkInput;
   if (g === p.link) return { state: finish(s, true), result: 'win' };
   if (s.attempts.includes(g)) return { state: s, result: 'repeat' };   // same wrong word again: no charge
-  let next = { ...s, attempts: s.attempts.concat([g]), guesses: s.guesses + 1 };
+  let next = { ...s, attempts: s.attempts.concat([g]), guesses: s.guesses + 1, last: null };
   if (next.guesses >= MAX_GUESSES) next = finish(next, false);
   return { state: next, result: 'wrong' };
 }

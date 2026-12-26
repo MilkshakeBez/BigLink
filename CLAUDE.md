@@ -7,7 +7,7 @@ Daily word-link puzzle, hosted on GitHub Pages. The owner is a game producer who
 - `js/game.js` holds the rules as pure functions (state in, new state out). Keep rules there and screen code in `main.js`.
 - The year's puzzles live in the **private** bank (`MilkshakeBez/privatequestionbank`, `biglink/puzzles.csv`). A nightly workflow (`.github/workflows/publish.yml` → `tools/publish_puzzles.py`, secret `BANK_TOKEN`) copies today's and tomorrow's puzzle into `days/`. Never commit more than one day ahead to this public repo, and never change a day that's already live.
 - `data/puzzles.json` holds sample puzzles, used only when a day file is missing. Days run on UK time (Europe/London), like the owner's other games.
-- `js/leaderboard.js` talks to Supabase with plain `fetch` (no library), like Daily Heist's `js/scores.js`. Tables and rules are in `supabase/setup.sql`; the URL and publishable key go in `SUPABASE` in `js/config.js` (empty = nothing sent, league hidden). The league shows once rows come back for 2+ countries. Don't put made-up numbers back. If the country list or `MAX_GUESSES` changes, update `supabase/setup.sql` too.
+- `js/leaderboard.js` talks to Supabase with plain `fetch` (no library), like Daily Heist's `js/scores.js`. Tables and rules are in `supabase/setup.sql`; the URL and publishable key go in `SUPABASE` in `js/config.js` (empty = nothing sent, league hidden). The league shows once there are all-time rows for 2+ countries; until then the summary shows only the player's own country and its real average. Don't put made-up numbers back. If the country list or `MAX_GUESSES` changes, update `supabase/setup.sql` too.
 - Progress and stats are stored in localStorage (`js/storage.js`). No accounts.
 
 ## Checks before committing
