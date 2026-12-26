@@ -2,7 +2,7 @@
 
 import { MAX_GUESSES, COUNTRIES, OTHER_GAMES, countryBy } from './config.js';
 import { loadPuzzles, loadDay, puzzleFor, puzzleNumberFor, msUntilNextPuzzle } from './puzzles.js';
-import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, firstWordDone, wordDone, usedUp, catchUp } from './game.js';
+import { newRound, pressLetter, backspace, submitLink, setFocus, canFocus, linkUnlocked, wordDone, usedUp, catchUp } from './game.js';
 import { Storage, recordResult } from './storage.js';
 import { LeaderboardService, TABS, MIN_COUNTRIES } from './leaderboard.js';
 import { shareText, shareResult } from './share.js';
@@ -12,14 +12,11 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 const pad = (n) => String(n).padStart(2, '0');
 const ordinal = (n) => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 const titleCase = (w) => w.charAt(0) + w.slice(1).toLowerCase();
-const WORD_NAMES = ['first', 'second', 'third'];
+const WORD_NAMES = ['top', 'middle', 'bottom'];
 
 // iPad and desktop get the wide view (see the end of css/styles.css; keep the two in step).
 const WIDE_QUERY = '(min-width: 700px) and (min-height: 600px)';
 const isWide = () => matchMedia(WIDE_QUERY).matches;
-// Landscape iPad and desktop: board left, Big Link + keyboard right.
-const SIDE_QUERY = '(min-width: 1000px) and (min-height: 600px) and (min-aspect-ratio: 5/4)';
-const isSide = () => matchMedia(SIDE_QUERY).matches;
 
 // ?day=+1 / ?day=-3 in the address previews other days' puzzles (for testing the rotation).
 const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
@@ -27,7 +24,7 @@ const dayOffset = Number(new URLSearchParams(location.search).get('day')) || 0;
 const app = {
   puzzles: [], no: 0, p: null,
   game: null,
-  fresh: {}, shake: null, wrongFlash: false, flashInput: '',
+  fresh: {}, shake: null, wrongFlash: false, justUnlocked: false, lockHint: false, flashInput: '',
   modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [],
   country: Storage.getCountry(), stats: Storage.getStats(),
   timers: {}
@@ -45,7 +42,11 @@ function onLetter(L) {
   if (state === app.game) return;
   const wasPlaying = app.game.status === 'playing';
   const guessedIn = app.game.focus;
-  app.game = state;
+  if (!linkUnlocked(app.game) && linkUnlocked(state) && state.status === 'playing') {
+    app.justUnlocked = true;
+    later('unlocked', 1600, () => { app.justUnlocked = false; render(); });
+  }
+  app.game = state; app.lockHint = false;
   app.fresh = fresh;
   if (missed && guessedIn !== 'link') app.shake = guessedIn;
   later('fresh', 900, () => { app.fresh = {}; render(); });
@@ -82,6 +83,14 @@ function onEnter() {
 
 function onFocus(target) {
   if (app.modal || app.wrongFlash) return;
+  // Tapping the locked Big Link rattles the lock and says how to open it.
+  if (target === 'link' && app.game.status === 'playing' && !linkUnlocked(app.game)) {
+    app.lockHint = true; app.shake = 'lock'; render();
+    later('shake', 360, () => { app.shake = null; render(); });
+    later('hint', 2600, () => { app.lockHint = false; render(); });
+    return;
+  }
+  app.lockHint = false;
   app.game = setFocus(app.game, target); save(); render();
 }
 
@@ -127,7 +136,7 @@ function render() {
   const g = app.game, p = app.p;
   const playing = g.status === 'playing';
   const linkActive = playing && g.focus === 'link';
-  const w1done = firstWordDone(g);
+  const unlocked = !playing || linkUnlocked(g);
 
   // Header
   const c = countryBy(app.country);
@@ -144,73 +153,66 @@ function render() {
     if (g.status === 'won') { kind = 'solved'; shown = ch; }
     else if (g.status === 'lost' && !app.wrongFlash) { kind = 'lost'; shown = ch; }
     else if (app.wrongFlash) { kind = 'wrong'; shown = g.linkInput[i]; }
-    else if (!linkActive && !g.linkInput[i]) kind = 'locked';
+    else if (!unlocked) kind = 'locked';
     else if (g.linkInput[i]) { kind = 'typed'; shown = g.linkInput[i]; }
     return tile(kind, shown, '', '', `Big Link letter ${i + 1}${shown ? ', ' + shown : ', empty'}`);
   }).join('');
   const attempts = g.attempts.slice(-3).map(w => `<span class="attempt" aria-label="Wrong guess ${w}">${w.split('').map(ch => tile('x', ch, 'mini')).join('')}</span>`).join('');
-  const panelCls = g.status === 'won' ? 'won' : linkActive ? 'active' : '';
+  const panelCls = g.status === 'won' ? 'won' : linkActive ? 'active' : unlocked ? '' : 'locked';
 
-  const linkHtml = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="Guess the Big Link">
+  const linkHtml = `<button class="link-panel ${panelCls} ${app.shake === 'link' ? 'shake' : ''}" data-action="focus" data-target="link" data-help="link" ${playing ? '' : 'disabled'} aria-pressed="${linkActive}" aria-label="${unlocked ? 'Guess the Big Link' : 'The Big Link, locked. Complete any word to unlock it'}">
       <span class="link-title"><b>THE BIG LINK</b><span>· ${p.link.length} letters</span></span>
       <span class="link-tiles">${linkTiles}</span>
-      <span class="bar ${linkActive ? 'on' : ''}" style="width:${isSide() ? p.link.length * 104 - 12 : p.link.length * 64 - 8}px"><i></i></span>
+      <span class="bar ${linkActive ? 'on' : ''}" style="width:${p.link.length * 64 - 8}px"><i></i></span>
       ${g.attempts.length ? `<span class="attempts">${attempts}</span>` : ''}
     </button>`;
 
-  // Columns
-  let html = `<div class="columns">`;
+  // The lock sits on the line between the Big Link and the three words.
+  const lockHtml = `<div class="lock-line ${unlocked ? 'open' : ''} ${app.justUnlocked ? 'just' : ''}" data-help="lock">
+      <span class="lock ${app.shake === 'lock' ? 'shake' : ''}" role="img" aria-label="${unlocked ? 'Big Link unlocked' : 'Big Link locked'}">${lockIcon(unlocked)}</span>
+    </div>`;
+
+  // The three words, one per row
+  let html = `<div class="words" data-help="words">`;
   p.words.forEach((word, wi) => {
     const id = 'w' + wi;
     const active = playing && g.focus === id;
-    const locked = !canFocus(g, id) && playing;
-    const done = wordDone(g, wi);
+    const done = playing && wordDone(g, wi);
     const tiles = word.split('').map((ch, k) => {
       const s = g.tiles[wi][k];
       const fi = app.fresh[wi + '-' + k];
-      return tile(s || 'empty', s ? ch : '', fi !== undefined ? 'pop' : '', fi !== undefined ? `animation-delay:${fi * 60}ms` : '',
-        `Word ${wi + 1}, letter ${k + 1}, ${s ? ch + ', ' + s : 'hidden'}`);
+      return tile(done ? 'solved' : s || 'empty', s ? ch : '', fi !== undefined ? 'pop' : '', fi !== undefined ? `animation-delay:${fi * 60}ms` : '',
+        `Letter ${k + 1}, ${s ? ch + ', ' + s : 'hidden'}`);
     }).join('');
-    let chip = '<span class="chip hidden">.</span>';
-    if (active) chip = `<span class="chip on">${wi === 0 ? 'GUESSING' : 'COMPLETING'}</span>`;
-    else if (wi === 0 && done && playing) chip = '<span class="chip done">SOLVED</span>';
-    else if (wi === 0 && playing) chip = '<span class="chip">TAP TO GUESS</span>';
-    else if (!locked && playing && !done) chip = '<span class="chip">TAP TO COMPLETE</span>';
-    html += `<button class="column ${active ? 'active' : ''} ${playing && !active ? 'dim' : ''} ${app.shake === id ? 'shake' : ''}" data-action="focus" data-target="${id}" data-help="${id}"
-        ${locked || !playing ? 'disabled' : ''} aria-pressed="${active}" aria-label="Guess the ${WORD_NAMES[wi]} word">
-        <span class="col-tiles">${tiles}</span>
-        <span class="bar ${active ? 'on' : ''}"><i></i></span>
-        ${chip}
-      </button>`;
+    html += `<button class="word ${active ? 'active' : ''} ${playing && !active && !done ? 'dim' : ''} ${app.shake === id ? 'shake' : ''}" data-action="focus" data-target="${id}"
+        ${canFocus(g, id) ? '' : 'disabled'} aria-pressed="${active}" aria-label="${done ? `The ${WORD_NAMES[wi]} word, complete` : `Guess the ${WORD_NAMES[wi]} word`}">${tiles}</button>`;
   });
   html += `</div>`;
-  // Side-by-side view: the Big Link sits above the keyboard, so the clue words get the whole left side.
-  app.side = isSide();
-  $('linkSlot').innerHTML = app.side ? linkHtml : '';
-  $('board').innerHTML = app.side ? html : linkHtml + html;
+  $('board').innerHTML = linkHtml + lockHtml + html;
 
   // Banner
   let b;
   if (g.status === 'won' && !app.wrongFlash) b = { cls: 'won', t: `SOLVED IN ${g.guesses} / ${MAX_GUESSES}`, s: 'Nicely linked. See how your country did.' };
   else if (g.status === 'lost' && !app.wrongFlash) b = { cls: 'lost', t: 'OUT OF GUESSES', s: `The link was ${p.link}. Back at midnight.` };
   else if (app.wrongFlash) b = { cls: 'wrong', t: 'NOT THE LINK', s: 'That cost a guess. Try another word.' };
-  else if (g.focus === 'link') b = { cls: '', t: 'GUESSING · THE BIG LINK', s: 'Type the word, then Enter. Wrong words cost a guess.' };
-  else if (g.focus === 'w0') b = { cls: '', t: 'GUESSING · FIRST WORD', s: 'Every letter you guess fills in the other words too.' };
-  else b = { cls: '', t: `COMPLETING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} CLUE`, s: 'New letters cost a guess. Used letters are greyed out.' };
+  else if (app.lockHint) b = { cls: '', t: 'THE BIG LINK IS LOCKED', s: 'Complete any one of the three words to unlock it.' };
+  else if (g.focus === 'link') b = { cls: '', t: `${app.justUnlocked ? 'UNLOCKED' : 'GUESSING'} · THE BIG LINK`, s: 'Type the word, then Enter. Wrong words cost a guess.' };
+  else if (!unlocked) b = { cls: '', t: `GUESSING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} WORD`, s: 'Complete any one word to unlock the Big Link.' };
+  else b = { cls: '', t: `COMPLETING · ${WORD_NAMES[Number(g.focus.slice(1))].toUpperCase()} WORD`, s: 'New letters cost a guess. Used letters are greyed out.' };
   const arrowColour = b.cls === 'wrong' ? '#7A3520' : b.cls ? '#2E231C' : '#FBF5EA';
   $('banner').className = `banner ${b.cls}`;
   $('banner').innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="${arrowColour}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 12V2M2.5 6.5L7 2l4.5 4.5"/></svg>
     <span class="banner-text"><b>${b.t}</b><span>${b.s}</span></span>
     ${!playing && app.modal !== 'summary' ? '<button class="btn-summary" data-action="open-summary">SUMMARY</button>' : ''}`;
 
-  // Keyboard. Each word keeps its own. On the further clues, greyed out always means done: guessed on the
-  // first word or already on show. Letters guessed on the other further clue stay available.
+  // Keyboard. Each word keeps its own. Greyed out always means done: guessed before the
+  // unlock or already on show. Letters guessed on the other further clue stay available.
   const wi = g.focus === 'link' ? -1 : Number(g.focus.slice(1));
   const tried = wi < 0 ? [] : g.tried[wi];
   const cur = wi < 0 ? '' : p.words[wi];
   const keyCls = (L) => {
     if (tried.includes(L)) return cur.includes(L) ? 'hit' : 'miss';
-    if (wi > 0 && usedUp(g, p, wi, L)) return 'used';
+    if (wi >= 0 && usedUp(g, p, wi, L)) return 'used';
     return '';
   };
   const key = (L) => `<button class="key ${keyCls(L)}" data-action="key" data-key="${L}" aria-label="${L}${keyCls(L) ? ', used' : ''}">${L}</button>`;
@@ -235,6 +237,12 @@ function renderOverlay() {
   else if (app.modal === 'help') { el.innerHTML = '<div class="help-layer" role="dialog" aria-label="How to play"><div class="help-ring" id="helpRing"></div><div class="help-card" id="helpCard"></div></div>'; placeHelp(); }
   else el.innerHTML = '';
 }
+
+// A brass padlock in the tile colours; the shackle swings up when the Big Link is unlocked.
+const lockIcon = (open) => `<svg width="22" height="26" viewBox="0 0 22 26" aria-hidden="true">
+    <path class="shackle" d="M6 13V8a5 5 0 0 1 10 0v5" ${open ? 'transform="translate(0 -1.5) rotate(-24 6 12)"' : ''}/>
+    <rect class="lock-body" x="2.5" y="11.5" width="17" height="13" rx="3.5"/>
+    <path class="keyhole" d="M11 16.2v3.6"/></svg>`;
 
 const closeIcon = '<svg width="16" height="16" viewBox="0 0 16 16" stroke="#6A5545" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M2 2l12 12M14 2L2 14"/></svg>';
 
@@ -287,9 +295,10 @@ function summaryHTML() {
 }
 
 const HELP = [
-  { target: 'w0', title: 'Start here', text: 'Start with the first word. Tap letters on the keyboard; wrong ones cost a guess.' },
-  { target: 'cols', title: 'Cascade', text: 'Every letter you guess, right or wrong, also drops into the matching spots in the other two words. Once the first word is solved, tap either to complete further clues.' },
-  { target: 'link', title: 'The Big Link', text: 'The word that links all three. Tap it to guess at any time. Whole words only.' },
+  { target: 'words', title: 'Start anywhere', text: 'Pick any of the three words and guess its letters. Right letters are free; wrong ones cost a guess.' },
+  { target: 'words', title: 'Cascade', text: 'Every letter you guess, right or wrong, also drops into the matching spots in the other two words.' },
+  { target: 'lock', title: 'Open the lock', text: 'Complete any one word to unlock the Big Link: the word that links all three. Whole words only.' },
+  { target: 'words', title: 'Further clues', text: 'Not sure of the link yet? Complete further clues on the other two words. Every new letter now costs a guess.' },
   { target: 'counter', title: 'Target', text: `You have ${MAX_GUESSES} guesses, shared across everything. Find the Big Link before they run out.` }
 ];
 
@@ -298,11 +307,7 @@ function placeHelp() {
   const step = HELP[app.helpStep];
   const appRect = $('app').getBoundingClientRect();
   const rectOf = (sel) => document.querySelector(sel).getBoundingClientRect();
-  let r;
-  if (step.target === 'cols') {
-    const a = rectOf('[data-help="w1"]'), b = rectOf('[data-help="w2"]');
-    r = { left: a.left, top: Math.min(a.top, b.top), right: b.right, bottom: Math.max(a.bottom, b.bottom) };
-  } else r = rectOf(`[data-help="${step.target}"]`);
+  const r = rectOf(`[data-help="${step.target}"]`);
   const ring = { left: r.left - appRect.left - 6, top: r.top - appRect.top - 6, w: r.right - r.left + 12, h: r.bottom - r.top + 12 };
   Object.assign($('helpRing').style, { left: ring.left + 'px', top: ring.top + 'px', width: ring.w + 'px', height: ring.h + 'px' });
 
@@ -378,7 +383,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') { e.preventDefault(); onBackspace(); }
 });
 
-window.addEventListener('resize', () => { if (app.game && isSide() !== app.side) render(); else fitBoard(); if (app.modal === 'help') placeHelp(); });
+window.addEventListener('resize', () => { fitBoard(); if (app.modal === 'help') placeHelp(); });
 
 // Tick the countdown; roll over to the new puzzle at midnight.
 setInterval(() => {

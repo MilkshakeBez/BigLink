@@ -70,18 +70,30 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .bar.on i { height: 6px; background: var(--active); }
 .link-panel .bar { margin-top: 9px; }
 
-.columns { padding: 12px 26px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
-.column { background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-.column:disabled { cursor: default; }
-.column.dim { opacity: 0.62; }
-.col-tiles { padding: 6px; border-radius: 14px; border: 1.5px solid transparent; display: flex; flex-direction: column; gap: 4px; }
-.column.active .col-tiles { background: #F5E9D2; border: 2.5px solid var(--caramel); padding: 5px; }
-.col-tiles .tl { width: 38px; height: 38px; font-size: 20px; }
-.column .bar { width: 50px; margin-top: 8px; }
-.chip { height: 22px; margin-top: 6px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 7px; border: 1.5px solid transparent; color: #8A6A4E; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; white-space: nowrap; }
-.chip.on { background: var(--active); border-color: var(--active); color: #FBF5EA; }
-.chip.done { background: #FBF5EA; border-color: #CDB89B; color: var(--letter); }
-.chip.hidden { visibility: hidden; }
+.link-panel.locked { background: #F6F0E5; box-shadow: none; }
+.link-panel.locked .link-title { opacity: 0.75; }
+
+/* The separation line, with the lock that opens once any word is complete */
+.lock-line { position: relative; margin: 8px 26px 0; height: 40px; display: grid; place-items: center; }
+.lock-line::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 999px; background: var(--rule); }
+.lock-line.open::before { background: var(--gold-edge); }
+.lock { position: relative; width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; background: #FBF5EA; border: 2px solid #CDB89B; box-shadow: 0 0 0 5px var(--paper), 0 2px 0 5px var(--paper); }
+.lock svg { overflow: visible; }
+.lock .shackle { fill: none; stroke: #8A6A4E; stroke-width: 2.6; stroke-linecap: round; }
+.lock .lock-body { fill: #DCC59E; stroke: #8A6A4E; stroke-width: 1.8; }
+.lock .keyhole { stroke: var(--letter); stroke-width: 2.4; stroke-linecap: round; }
+.lock-line.open .lock { background: var(--gold-soft); border-color: var(--gold-edge); }
+.lock-line.open .shackle { stroke: var(--letter); }
+.lock-line.open .lock-body { fill: var(--solved); stroke: var(--letter); }
+
+.words { margin: 0 14px; padding: 6px 0 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.word { background: none; border: 1.5px solid transparent; border-radius: 14px; padding: 6px; display: flex; gap: 4px; cursor: pointer; }
+.word:disabled { cursor: default; }
+.word.dim { opacity: 0.72; }
+.word.active { background: #F5E9D2; border: 2.5px solid var(--caramel); padding: 5px; }
+.word .tl { width: 44px; height: 44px; font-size: 23px; }
+/* Taller phones have room to spread out */
+@media (min-height: 760px) { .link-panel { margin-top: 18px; } .lock-line { margin-top: 16px; } .words { padding-top: 14px; gap: 12px; } }
 
 /* ---------- Tiles ---------- */
 .tl { position: relative; border-radius: 9px; display: grid; place-items: center; font-weight: 700; color: var(--letter); border: 2px solid #DFD3C1; background: #F3ECE0; box-shadow: inset 0 1px 2px rgba(61,48,40,.07); }
@@ -97,7 +109,6 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .mini { width: 20px; height: 22px; border-radius: 5px; font-size: 12px; border-width: 1.5px; background: #EFE2C8; border-color: #DCC59E; color: #8A6A4E; box-shadow: none; }
 
 /* ---------- Banner + keyboard ---------- */
-.link-slot { display: none; }  /* used only in the side-by-side view, see the end of this file */
 .banner-wrap { flex-shrink: 0; padding: 0 12px 8px; }
 .banner { min-height: 44px; padding: 6px 8px 6px 14px; border-radius: 12px; border: 1.5px solid var(--active); background: var(--active); color: #FBF5EA; display: flex; align-items: center; gap: 10px; }
 .banner svg { flex-shrink: 0; }
@@ -298,25 +309,13 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .app {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(420px, 560px);
-    grid-template-rows: auto 1fr auto auto auto 1fr;
+    grid-template-rows: auto 1fr auto auto 1fr;
     column-gap: 40px; padding: 0 40px;
   }
   .header { grid-column: 1 / -1; grid-row: 1; margin: 0 -40px; }
   .stage { grid-column: 1; grid-row: 2 / -1; padding: 24px 0; }
-  .link-slot { display: block; grid-column: 2; grid-row: 3; padding-bottom: 14px; }
-  /* Sized to match the clue tiles on the left, which grow with the screen. */
-  .link-slot .link-panel { margin: 0; width: 100%; padding: 22px 22px 20px; border-radius: 22px; }
-  .link-slot .link-panel.active, .link-slot .link-panel.won { padding: 21px 21px 19px; }
-  .link-slot .link-title { height: 30px; gap: 10px; }
-  .link-slot .link-title b { font-size: 28px; }
-  .link-slot .link-title span { font-size: 15px; }
-  .link-slot .link-tiles { width: 100%; justify-content: center; gap: 12px; margin-top: 18px; }
-  .link-slot .link-tiles .tl { flex: 0 1 92px; width: auto; height: auto; aspect-ratio: 1; font-size: 46px; border-radius: 15px; }
-  .link-slot .bar { max-width: 100%; margin-top: 14px; }
-  .link-slot .attempts { height: 30px; margin-top: 12px; }
-  .link-slot .mini { width: 26px; height: 28px; font-size: 15px; }
-  .banner-wrap { grid-column: 2; grid-row: 4; max-width: none; padding: 0 0 14px; }
-  .keyboard { grid-column: 2; grid-row: 5; border: 1.5px solid var(--rule); border-radius: 18px; padding: 18px 14px; }
+  .banner-wrap { grid-column: 2; grid-row: 3; max-width: none; padding: 0 0 14px; }
+  .keyboard { grid-column: 2; grid-row: 4; border: 1.5px solid var(--rule); border-radius: 18px; padding: 18px 14px; }
   .key { height: 58px; }
   #overlay { display: contents; }
 }

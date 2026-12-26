@@ -3,7 +3,7 @@
 const KEYS = {
   stats: 'biglink-stats',
   country: 'biglink-country',
-  seenHelp: 'biglink-seen-help',
+  seenHelp: 'biglink-seen-help-2',   // -2: the rules changed (any word unlocks the Big Link), so everyone sees them once more
   today: 'biglink-today'
 };
 
