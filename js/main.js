@@ -28,7 +28,7 @@ const app = {
   puzzles: [], no: 0, p: null,
   game: null,
   fresh: {}, shake: null, wrongFlash: false, justUnlocked: false, lockHint: false, hold: false, finale: false, flashInput: '',
-  modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [], lbAll: [],
+  modal: null, helpStep: 0, countryOpen: false, countryPick: null, lbTab: 'TODAY', lbRows: [], lbAll: [], rank: null,
   country: Storage.getCountry(), stats: Storage.getStats(),
   timers: {}
 };
@@ -123,10 +123,12 @@ function onRoundOver() {
 async function loadLeague() {
   await app.sending;   // so today's numbers already include this player's result
   const tab = app.lbTab;
-  const [rows, all] = await Promise.all([LeaderboardService.get(tab, app.no), LeaderboardService.get('ALL-TIME', app.no)]);
-  if (app.modal !== 'summary' || app.lbTab !== tab || !all.length) return;
+  const g = app.game, no = app.no;
+  const [rows, all, rank] = await Promise.all([LeaderboardService.get(tab, no), LeaderboardService.get('ALL-TIME', no),
+    app.preview ? null : LeaderboardService.worldRank({ puzzleNo: no, guesses: g.guesses, won: g.status === 'won' })]);
+  if (app.modal !== 'summary' || app.lbTab !== tab || app.no !== no || (!all.length && !rank)) return;
   const card = document.querySelector('.summary-card'), top = card ? card.scrollTop : 0;
-  app.lbRows = rows; app.lbAll = all; render();
+  app.lbRows = rows; app.lbAll = all; app.rank = rank; render();
   const again = document.querySelector('.summary-card'); if (again) again.scrollTop = top;
 }
 
@@ -299,6 +301,11 @@ function summaryHTML() {
   // The league opens once more than one country has real results. Until then the player's own country shows, with its real average.
   const leagueOpen = app.lbAll.length >= MIN_COUNTRIES;
   const mine = app.lbAll.find(r => r.code === app.country);
+  const rk = app.rank, num = (n) => n.toLocaleString('en-GB');
+  // A percentage only means something with a crowd; below that the position says it all.
+  const top = rk && rk.players >= 100 ? Math.max(1, Math.ceil(rk.place / rk.players * 100)) : 0;
+  const rankHtml = !rk ? '' : `<div class="rule-head">WORLD RANK TODAY</div>
+    <div class="world-rank"><b>${rk.tied > 1 && !top ? '<small>JOINT</small> ' : ''}${num(rk.place)}${ordinal(rk.place).slice(String(rk.place).length)}</b><span>of ${num(rk.players)} ${rk.players === 1 ? 'player' : 'players'}${top ? '' : ' so far'}</span>${top && top <= 50 ? `<em>TOP ${top}%</em>` : ''}</div>`;
   const ms = msUntilNextPuzzle();
   const cd = `${pad(Math.floor(ms / 3600000))}:${pad(Math.floor(ms / 60000) % 60)}:${pad(Math.floor(ms / 1000) % 60)}`;
   return `<div class="scrim summary" data-action="scrim"><div class="modal summary-card" role="dialog" aria-label="Round summary">
@@ -311,6 +318,7 @@ function summaryHTML() {
     <div class="rule-head">PERSONAL STATS</div>
     <div class="stats"><div><b>${st.streak}</b><span>CURRENT STREAK</span></div><div><b>${avg}</b><span>AVG GUESSES</span></div><div><b>${winPct}</b><span>WIN RATE</span></div></div>
     <button class="btn-primary" data-action="share" id="shareBtn">Share Result<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#2E231C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="2"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg></button>
+    ${rankHtml}
     ${leagueOpen ? `<div class="rule-head">COUNTRY VS. COUNTRY</div>
     <div class="tabs" role="tablist">${TABS.map(t => `<button role="tab" data-action="tab" data-tab="${t}" aria-selected="${app.lbTab === t}">${t}</button>`).join('')}</div>
     <div>${rows}</div>
@@ -433,7 +441,7 @@ async function start() {
   app.starting = false;
   const saved = !app.preview && Storage.getToday(app.no);
   app.game = saved ? catchUp(saved, app.p) : newRound(app.p);
-  app.modal = null;
+  app.modal = null; app.rank = null;
   render();
   app.firstVisit = !Storage.hasCountry();
   if (app.firstVisit) openModal('country');   // pick a country before anything else

@@ -210,6 +210,11 @@ button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .lb-row .note { font-size: 11.5px; color: var(--ink-muted); }
 .lb-row.me .note.plus { color: var(--caramel-deep); }
 .contribution { font-size: 12.5px; line-height: 17px; color: #8A5F2E; text-align: center; }
+.world-rank { display: flex; align-items: baseline; gap: 8px; padding: 9px 14px 10px; border-radius: 12px; background: #F8F1E5; border: 1.5px solid var(--card-edge); }
+.world-rank b { font-family: var(--serif); font-size: 24px; line-height: 28px; color: var(--ink-strong); white-space: nowrap; }
+.world-rank small { font-family: var(--sans); font-size: 11px; letter-spacing: 0.06em; color: var(--ink-muted); }
+.world-rank span { flex: 1; font-size: 13px; color: var(--ink-muted); }
+.world-rank em { align-self: center; font-style: normal; font-size: 11.5px; font-weight: 700; letter-spacing: 0.05em; white-space: nowrap; padding: 5px 9px; border-radius: 7px; background: var(--gold); border: 1.5px solid var(--gold-edge); color: #4A2C14; }
 .home-country { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--gold-soft); border: 1.5px solid #E4C389; }
 .home-flag { font-size: 28px; line-height: 1; }
 .home-name { flex: 1; display: flex; flex-direction: column; gap: 3px; }

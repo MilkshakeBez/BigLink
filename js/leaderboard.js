@@ -54,7 +54,26 @@ export function toRows(data) {
     .map((r, i) => ({ ...r, rank: i + 1 }));
 }
 
+// The database's answer as { place, tied, players }, or null if it makes no sense (or nobody has finished yet).
+export function toRank(data) {
+  const r = Array.isArray(data) ? data[0] : data;
+  const place = Number(r?.place), tied = Number(r?.tied), players = Number(r?.players);
+  return place >= 1 && tied >= 1 && players >= place ? { place, tied, players } : null;
+}
+
 export const LeaderboardService = {
+  // Where a finished puzzle places among everyone in the world who has finished it so far.
+  // Never throws: offline, or before world_rank() is set up in Supabase, gives null and the summary leaves it out.
+  async worldRank({ puzzleNo, guesses, won }) {
+    if (!isOnline() || !puzzleNo) return null;
+    try {
+      const res = await call('/rest/v1/rpc/world_rank', { p_no: puzzleNo, p_guesses: guesses, p_won: !!won });
+      return res.ok ? toRank(await res.json()) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
   // Rows for a tab, as of puzzle number puzzleNo. Never throws: offline gives no rows, so the league hides.
   async get(tab, puzzleNo) {
     if (!isOnline() || !puzzleNo) return [];
