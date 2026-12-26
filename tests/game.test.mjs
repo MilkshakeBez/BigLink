@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedUp, catchUp } from '../js/game.js';
+import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedUp, catchUp, linkUnlocked } from '../js/game.js';
 import { MAX_GUESSES } from '../js/config.js';
 import { validatePuzzle, puzzleFor, puzzleNumberFor, msUntilNextPuzzle, dateForPuzzle } from '../js/puzzles.js';
 import { recordResult } from '../js/storage.js';
@@ -22,7 +22,7 @@ test('puzzle #42 is STAR and the list rotates daily', () => {
   assert.equal(puzzleNumberFor(new Date('2026-12-20T12:00:00Z')), 42);
 });
 
-test('starter letters show, and the first word\'s starters cascade', () => {
+test('starter letters show, and the top word\'s starters cascade', () => {
   const s = newRound(STAR);
   assert.equal(s.tiles[0][0], 'starter');        // S in SPACE
   assert.equal(s.tiles[1][0], 'cascade');        // S cascaded into SPARKLE
@@ -30,7 +30,7 @@ test('starter letters show, and the first word\'s starters cascade', () => {
   assert.equal(s.focus, 'w0');
 });
 
-test('right letters in the first word are free and cascade; wrong ones cost', () => {
+test('before the unlock, right letters are free and cascade; wrong ones cost', () => {
   let s = newRound(STAR);
   s = pressLetter(s, STAR, 'E').state;
   assert.equal(s.guesses, 0);
@@ -42,32 +42,60 @@ test('right letters in the first word are free and cascade; wrong ones cost', ()
   assert.equal(s.guesses, 1);
 });
 
-test('a wrong letter in the first word still fills in on the other two, for one guess', () => {
+test('before the unlock, a wrong letter still fills in on the other two, for one guess', () => {
   let s = pressLetter(newRound(STAR), STAR, 'R').state;  // not in SPACE, but in SPARKLE and ENERGY
   assert.equal(s.guesses, 1);
   STAR.words.slice(1).forEach((w, i) => w.split('').forEach((c, k) => { if (c === 'R') assert.ok(s.tiles[i + 1][k]); }));
   s = type(s, STAR, 'ZPACE');
   assert.equal(s.guesses, 2);
   s = setFocus(s, 'w2');
-  s = type(s, STAR, 'RZ');                               // both already guessed on the first word: no charge
+  s = type(s, STAR, 'RZ');                               // both already guessed before the unlock: no charge
   assert.equal(s.guesses, 2);
 });
 
-test('solving the first word moves focus to the Big Link', () => {
+test('completing a word unlocks the Big Link and moves focus to it', () => {
   const s = type(newRound(STAR), STAR, 'PACE');
   assert.equal(s.focus, 'link');
   assert.equal(s.guesses, 0);
 });
 
-test('the Big Link can be guessed from the start; further clues wait for word 1', () => {
+test('all three words are open from the start; the Big Link waits for a complete word', () => {
   let s = newRound(STAR);
-  assert.equal(canFocus(s, 'link'), true);
-  assert.equal(canFocus(s, 'w1'), false);
-  s = setFocus(s, 'w1');
-  assert.equal(s.focus, 'w0');
-  s = setFocus(s, 'link');
-  s = type(s, STAR, 'STAR');
-  assert.equal(submitLink(s, STAR).state.status, 'won');
+  ['w0', 'w1', 'w2'].forEach(t => assert.equal(canFocus(s, t), true, t));
+  assert.equal(canFocus(s, 'link'), false);
+  assert.equal(setFocus(s, 'link').focus, 'w0');
+});
+
+test('any one of the three words unlocks the Big Link, and its right letters are free', () => {
+  STAR.words.forEach((w, wi) => {
+    let s = type(setFocus(newRound(STAR), 'w' + wi), STAR, w);
+    assert.equal(linkUnlocked(s), true, w);
+    assert.equal(s.focus, 'link');
+    assert.equal(s.guesses, 0);
+    assert.equal(canFocus(s, 'w' + wi), false);          // a complete word has nothing left to guess
+    s = type(s, STAR, 'STAR');
+    assert.equal(submitLink(s, STAR).state.status, 'won');
+  });
+});
+
+test('letters guessed on one word carry over when switching before the unlock', () => {
+  const p = { link: 'SNOW', words: ['ICE', 'FLAKE', 'FROST'], starters: [[0], [1], [2]] };
+  let s = pressLetter(setFocus(newRound(p), 'w1'), p, 'F').state;
+  assert.equal(s.guesses, 0);
+  assert.equal(s.tiles[2][0], 'cascade');
+  s = pressLetter(s, p, 'C').state;                      // not in FLAKE, but it is in ICE
+  assert.equal(s.guesses, 1);
+  assert.equal(s.tiles[0][1], 'cascade');
+  s = setFocus(s, 'w2');
+  assert.equal(usedUp(s, p, 2, 'C'), true);
+  assert.equal(pressLetter(s, p, 'C').state.guesses, 1);
+});
+
+test('a word filled in by letters guessed on another word also unlocks the Big Link', () => {
+  const p = { link: 'SNOW', words: ['ICE', 'FLAKE', 'FROST'], starters: [[0], [1], [2]] };
+  const s = type(setFocus(newRound(p), 'w1'), p, 'EC');
+  assert.equal(linkUnlocked(s), true);
+  assert.equal(s.focus, 'link');
 });
 
 test('completing further clues costs a guess per letter, right or wrong', () => {
@@ -81,7 +109,7 @@ test('completing further clues costs a guess per letter, right or wrong', () => 
 });
 
 test('wrong Big Link words cost a guess, repeats are free, backspace works', () => {
-  let s = setFocus(newRound(STAR), 'link');
+  let s = type(newRound(STAR), STAR, 'PACE');
   s = type(s, STAR, 'MOOX');
   s = backspace(s);
   s = type(s, STAR, 'N');
@@ -115,7 +143,7 @@ test('greyed-out letters are always finished with: pressing one is free, and the
   assert.equal(type(s, STAR, 'ZPACES').guesses, s.guesses);
 });
 
-test('the second and third words keep separate keyboards', () => {
+test('after the unlock, the two further clues keep separate keyboards', () => {
   const p = { link: 'SNOW', words: ['ICE', 'FLAKE', 'FROST'], starters: [[0], [1], [2]] };
   let s = setFocus(type(newRound(p), p, 'CE'), 'w1');
   s = pressLetter(s, p, 'F').state;
@@ -136,11 +164,26 @@ test('no greyed-out letter is ever still hidden, in any sample puzzle', () => {
   });
 });
 
-test('a game saved under the old rule gets its first-word misses filled in', () => {
+test('a game saved under the old rules carries on: top-word letters are shared, and an unearned Big Link locks again', () => {
   const s = type(newRound(STAR), STAR, 'RPACE');
   const old = { ...s, tiles: s.tiles.map((r, wi) => r.map((x, k) => (wi && STAR.words[wi][k] === 'R' && x === 'cascade' ? null : x))) };
   assert.ok(old.tiles[2].filter(Boolean).length < s.tiles[2].filter(Boolean).length);
+  delete old.shared;
   assert.deepEqual(catchUp(old, STAR).tiles, s.tiles);
+  assert.deepEqual(catchUp(old, STAR).shared, s.shared);
+  const early = { ...newRound(STAR), focus: 'link', linkInput: 'MO' };
+  delete early.shared;
+  assert.equal(catchUp(early, STAR).focus, 'w0');
+  assert.equal(catchUp(early, STAR).linkInput, '');
+});
+
+test('the guess that ended the round is remembered, so the board can point at it', () => {
+  assert.deepEqual(type(newRound(STAR), STAR, 'BDFGHIJM').last, { wi: 0, L: 'M' });
+  let s = type(newRound(STAR), STAR, 'BDFGHIJPACE');      // 7 used, SPACE complete
+  assert.deepEqual(pressLetter(setFocus(s, 'w1'), STAR, 'K').state.last, { wi: 1, L: 'K' });
+  s = submitLink(type(s, STAR, 'MOON'), STAR).state;
+  assert.equal(s.status, 'lost');
+  assert.equal(s.last, null);                            // lost on a Big Link word: that's in attempts
 });
 
 test('winning reveals the rest as solved', () => {

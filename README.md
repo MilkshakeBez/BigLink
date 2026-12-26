@@ -1,7 +1,7 @@
 # BigLink
 The word game, linking three words with one.
 
-**Big Link** is a daily word puzzle. Three clue words run down the screen and one hidden word, the Big Link, connects them. Solve the first word letter by letter; every letter you guess also fills in on the other two. Then find the Big Link before your 8 shared guesses run out.
+**Big Link** is a daily word puzzle. Three clue words sit in rows under one hidden word, the Big Link, that connects them. Start on any of the three; every letter you guess also fills in on the other two. Complete one to unlock the Big Link, then find it before your 8 shared guesses run out.
 
 ## Play it locally
 
@@ -60,7 +60,7 @@ A day file (`days/2026-12-21.json`):
 { "date": "2026-12-21", "number": 43, "link": "SNOW", "words": ["SLEDGE", "FLAKES", "WINTER"], "starters": [[0], [1], [2]] }
 ```
 
-- `words` — the first word is the one players solve; it's picked to share letters with the other two so the cascade does some work. 5–7 letters fits the screen.
+- `words` — shown top to bottom. The first word's starter letters also fill in on the other two; it's picked to share letters with them so the cascade does some work. 5–7 letters fits the screen.
 - `starters` — which letters start revealed in each word, counted from 0 here (from 1 in the bank's sheet).
 
 The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at **midnight UK time** for everyone, wherever they are (the same as Daily Heist and Pin Lock Rivals).
@@ -68,11 +68,14 @@ The samples in `data/puzzles.json` use the same format. A new puzzle unlocks at 
 ## Rules as built
 
 - 8 guesses, shared across the whole board. Using them all ends the round.
-- First word: right letters are free; wrong letters cost a guess. Right or wrong, every letter guessed here also fills in wherever it appears in the other two words, at no extra cost.
-- The Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
-- Once the first word is solved you can tap the second or third word to complete further clues: every new letter costs a guess, right or wrong. Letters guessed on the first word are never charged again. The second and third words keep separate keyboards: a letter guessed on one is still available on the other, and costs a guess there. A greyed-out key is always finished with: it was guessed on the first word, or is already showing in that word. It does nothing and costs nothing.
+- All three words are open from the start, and players can switch between them freely. The Big Link is locked (the padlock on the line) until any one of the three words is complete.
+- Until the unlock: right letters are free; a letter that isn't in the word being guessed costs a guess. Right or wrong, every letter also fills in wherever it appears in the other two words, at no extra cost.
+- Completing a word opens the lock. From then on the Big Link can be guessed at any time. Whole words only; a wrong word costs a guess (trying the same wrong word again is free).
+- After the unlock, the other two words are further clues: every new letter costs a guess, right or wrong. Letters guessed before the unlock are never charged again. The two further clues keep separate keyboards: a letter guessed on one is still available on the other, and costs a guess there. A greyed-out key is always finished with: it was guessed before the unlock, or is already showing in that word. It does nothing and costs nothing.
 - First visit: players pick their country before the first puzzle.
-- Country vs. Country league: hidden until Supabase returns results from at least two countries (see below). Ranked by average guesses, lowest first; a loss counts as 8.
+- The end of a round: a win pops the Big Link in gold for 3 seconds before the summary opens. A loss holds the last guess in red for 1.5 seconds, then shows the answer for 2.5 seconds. The SUMMARY button skips the wait. Timings are at the top of `js/main.js`.
+- World rank: the summary shows the player's place among everyone who has finished today's puzzle, in any country. A win beats a loss, then fewer guesses is better; equal results share a place ("joint 3rd"). With 100 or more players it drops the "joint" and adds "Top 12%" for the top half. It's the place at that moment, so it can change as more people play. It needs `world_rank()` from `supabase/setup.sql`; without it the rank is left out.
+- Country vs. Country league: opens once Supabase has results from at least two countries (see below). Until then the summary shows the player's own country with its real average. Ranked by average guesses, lowest first; a loss counts as 8.
 - Stats: current streak, average guesses (a loss counts as 8), win rate.
 
 ## Player results and the Country vs. Country league (Supabase)

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SUPABASE } from '../js/config.js';
-import { LeaderboardService, toRows, MIN_COUNTRIES } from '../js/leaderboard.js';
+import { LeaderboardService, toRows, toRank, MIN_COUNTRIES } from '../js/leaderboard.js';
 
 // A tiny stand-in for the browser's localStorage and for Supabase.
 const store = {};
@@ -73,4 +73,20 @@ test('get asks the league for the tab and puzzle, and fails quietly', async () =
     assert.deepEqual(await LeaderboardService.get('TODAY', 43), []);
     assert.equal((await LeaderboardService.submit({ puzzleNo: 45, country: 'UK', guesses: 2, won: true })).ok, false);
   } finally { restore(); }
+});
+
+test('world rank asks about this result, and is left out when it cannot be trusted', async () => {
+  SUPABASE.url = 'https://example.supabase.co'; SUPABASE.key = 'k';
+  try {
+    fakeSupabase(() => reply(200, [{ place: 3, tied: 2, players: 14 }]));
+    assert.deepEqual(await LeaderboardService.worldRank({ puzzleNo: 43, guesses: 4, won: true }), { place: 3, tied: 2, players: 14 });
+    assert.equal(calls[0].url, 'https://example.supabase.co/rest/v1/rpc/world_rank');
+    assert.deepEqual(calls[0].body, { p_no: 43, p_guesses: 4, p_won: true });
+    fakeSupabase(() => reply(404, { message: 'not set up yet' }));
+    assert.equal(await LeaderboardService.worldRank({ puzzleNo: 43, guesses: 4, won: true }), null);
+    fakeSupabase(() => { throw new Error('offline'); });
+    assert.equal(await LeaderboardService.worldRank({ puzzleNo: 43, guesses: 4, won: true }), null);
+  } finally { restore(); }
+  assert.equal(toRank([]), null);
+  assert.equal(toRank([{ place: 1, tied: 0, players: 0 }]), null);       // the player's own result never arrived
 });
