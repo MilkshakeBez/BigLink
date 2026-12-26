@@ -1,10 +1,20 @@
-// The text a player shares at the end of a round: puzzle and score, the guess squares, and the link.
+// The text a player shares at the end of a round. No emojis. The invite picture comes from the link itself:
+// messaging apps draw it from the og:image tag in index.html.
 
-import { MAX_GUESSES, countryBy } from './config.js';
+import { MAX_GUESSES } from './config.js';
+import { dateForPuzzle } from './puzzles.js';
 
-export function shareText({ no, country, guesses, won }) {
-  const grid = '🟧'.repeat(Math.min(guesses, MAX_GUESSES)) + '⬜'.repeat(Math.max(0, MAX_GUESSES - guesses));
-  return `BIG LINK #${String(no).padStart(3, '0')} ${countryBy(country).flag} ${won ? guesses : 'X'}/${MAX_GUESSES}\n${grid}\n${location.origin}${location.pathname}`;
+export function shareText({ no, guesses, won, streak }) {
+  const date = new Date(dateForPuzzle(no) + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return [
+    'BIG LINK',
+    date,
+    won ? `Solved in ${guesses}/${MAX_GUESSES} guesses` : `Out of guesses, ${MAX_GUESSES}/${MAX_GUESSES} used`,
+    ...(streak > 0 ? [`Streak: ${streak} ${streak === 1 ? 'day' : 'days'}`] : []),
+    '',
+    'Three words, one hidden link. Find it.',
+    location.origin + location.pathname
+  ].join('\n');
 }
 
 // Phones: open the share sheet. Elsewhere: copy to the clipboard. Returns 'shared' | 'copied' | 'failed'.

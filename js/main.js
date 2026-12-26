@@ -403,7 +403,7 @@ document.addEventListener('click', async (e) => {
     case 'help-next': if (app.helpStep >= HELP.length - 1) closeModal(); else { app.helpStep++; placeHelp(); } break;
     case 'tab': app.lbTab = el.dataset.tab; app.lbRows = await LeaderboardService.get(app.lbTab, app.no); render(); break;
     case 'share': {
-      const text = shareText({ no: app.no, country: app.country, guesses: app.game.guesses, won: app.game.status === 'won' });
+      const text = shareText({ no: app.no, guesses: app.game.guesses, won: app.game.status === 'won', streak: app.stats.streak });
       const how = await shareResult(text);
       const btn = $('shareBtn');
       if (btn && how !== 'failed') { btn.firstChild.textContent = how === 'copied' ? 'Copied to clipboard' : 'Shared'; setTimeout(() => { if ($('shareBtn')) $('shareBtn').firstChild.textContent = 'Share Result'; }, 1800); }
