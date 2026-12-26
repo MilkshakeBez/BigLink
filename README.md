@@ -36,7 +36,7 @@ Repo **Settings → Pages → Deploy from a branch → `main` / root**. It will 
 | `supabase/setup.sql` | The Supabase tables and rules (run once in the SQL Editor) |
 | `supabase/players-per-day.sql` | Players-per-day chart query for the SQL Editor |
 | `js/storage.js` | Stats, country and today's progress, saved on the player's device |
-| `js/share.js` | The share text |
+| `js/share.js` | The share text: game name, date, guesses, streak, a line inviting friends to play, and the link (no emojis) |
 | `js/othergames.js` | The "Play other games" button and the Daily Heist / Pin Lock Rivals cards on the summary (shows "Played today ✓" once you have finished one on this phone) |
 | `tests/` | Rule and league tests: `node --test tests/game.test.mjs tests/leaderboard.test.mjs` (or `npm test`); publisher tests: `python3 -m unittest tests/test_publish.py` |
 

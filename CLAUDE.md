@@ -17,5 +17,5 @@ Daily word-link puzzle, hosted on GitHub Pages. The owner is a game producer who
 
 ## Design
 - Look comes from the "Big Link" design system and canvas in Claude Design: warm parchment, espresso ink, gold tiles with walnut letters (#6A4120), outlined cream keyboard keys. Serif: Libre Caslon Text; sans: Work Sans.
-- No emoji in the UI except country flags. No stars or sparkle icons.
+- No emoji in the UI except country flags, and none in the shared result text. No stars or sparkle icons.
 - Copy: "guesses" (never "tries"), uppercase labels, the hidden word is "the Big Link". All three words are open from the start; completing any one unlocks the Big Link (padlock on the line between them). After that the other two are "further clues" you "complete" (never "dig"). On screen they are the top, middle and bottom word.

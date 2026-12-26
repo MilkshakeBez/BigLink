@@ -6,6 +6,7 @@ import { newRound, pressLetter, submitLink, setFocus, canFocus, backspace, usedU
 import { MAX_GUESSES } from '../js/config.js';
 import { validatePuzzle, puzzleFor, puzzleNumberFor, msUntilNextPuzzle, dateForPuzzle } from '../js/puzzles.js';
 import { recordResult } from '../js/storage.js';
+import { shareText } from '../js/share.js';
 
 const puzzles = JSON.parse(readFileSync(new URL('../data/puzzles.json', import.meta.url)));
 const STAR = puzzles[0];
@@ -225,4 +226,14 @@ test('a puzzle with a date is used on that UK day; others keep rotating', () => 
   assert.equal(puzzleFor(list, 43).link, 'SNOW');
   assert.equal(puzzleFor(list, 42).link, 'STAR');
   assert.equal(puzzleFor(list, 44).link, puzzleFor(puzzles, 44).link);
+});
+
+test('share text: name, date, guesses, streak, invitation and link, with no emojis', () => {
+  globalThis.location = { origin: 'https://milkshakebez.github.io', pathname: '/biglink/' };
+  const win = shareText({ no: 48, guesses: 4, won: true, streak: 3 });
+  assert.equal(win, 'BIG LINK\n26 December 2026\nSolved in 4/8 guesses\nStreak: 3 days\n\nThree words, one hidden link. Find it.\nhttps://milkshakebez.github.io/biglink/');
+  const loss = shareText({ no: 48, guesses: 8, won: false, streak: 0 });
+  assert.match(loss, /Out of guesses, 8\/8 used/);
+  assert.doesNotMatch(loss, /Streak/);
+  assert.doesNotMatch(win + loss, /\p{Extended_Pictographic}|\p{Regional_Indicator}/u);
 });
